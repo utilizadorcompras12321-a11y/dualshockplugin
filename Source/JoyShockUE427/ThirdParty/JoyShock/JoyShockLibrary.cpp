@@ -280,8 +280,30 @@ int JslConnectDevices()
 	}
 
 	devs = hid_enumerate(0x0, 0x0);
+	if (devs == nullptr)
+	{
+		const wchar_t* error = hid_error(nullptr);
+		if (error != nullptr) fwprintf(stderr, L"[JoyShock HID DIAG] hid_enumerate returned no devices: %ls\\n", error);
+		else printf("[JoyShock HID DIAG] hid_enumerate returned no devices (no error text)\\n");
+		_connectedLock.unlock();
+		return 0;
+	}
+
+	int enumeratedCount = 0;
+	int sonyInterfaceCount = 0;
+	int supportedCount = 0;
+	int openedCount = 0;
 	cur_dev = devs;
 	while (cur_dev) {
+		enumeratedCount++;
+		if (cur_dev->vendor_id == DS_VENDOR)
+		{
+			sonyInterfaceCount++;
+			printf("[JoyShock HID DIAG] Sony interface #%d VID=%04X PID=%04X usagePage=%04X usage=%04X bus=%d interface=%d path=%s\\n",
+				sonyInterfaceCount, (unsigned int)cur_dev->vendor_id, (unsigned int)cur_dev->product_id,
+				(unsigned int)cur_dev->usage_page, (unsigned int)cur_dev->usage, (int)cur_dev->bus_type,
+				cur_dev->interface_number, cur_dev->path != nullptr ? cur_dev->path : "(null)");
+		}
 		bool isSupported = false;
 		bool isSwitch = false;
 		switch (cur_dev->vendor_id)
@@ -314,6 +336,10 @@ int JslConnectDevices()
 			cur_dev = cur_dev->next;
 			continue;
 		}
+		supportedCount++;
+		printf("[JoyShock HID DIAG] Supported candidate #%d VID=%04X PID=%04X usagePage=%04X bus=%d\\n",
+			supportedCount, (unsigned int)cur_dev->vendor_id, (unsigned int)cur_dev->product_id,
+			(unsigned int)cur_dev->usage_page, (int)cur_dev->bus_type);
 
 		const std::string path = std::string(cur_dev->path);
 		auto iter = _byPath.find(path);
@@ -338,6 +364,8 @@ int JslConnectDevices()
 		hid_device* handle = hid_open_path(cur_dev->path);
 		if (handle != nullptr)
 		{
+			openedCount++;
+			printf("[JoyShock HID DIAG] Open succeeded for candidate #%d\\n", supportedCount);
 			printf("\topened new handle\n");
 			if (isSameController)
 			{
@@ -408,19 +436,16 @@ int JslConnectDevices()
 		else
 		{
 			const wchar_t* error = hid_error(nullptr);
-			if (error != nullptr)
-			{
-				fwprintf(stderr, L"JoyShockLibrary: failed to open HID path (%ls)\n", error);
-			}
-			else
-			{
-				printf("JoyShockLibrary: failed to open HID path\n");
-			}
+			printf("[JoyShock HID DIAG] Open FAILED for supported candidate #%d\\n", supportedCount);
+			if (error != nullptr) fwprintf(stderr, L"[JoyShock HID DIAG] hid_open_path error: %ls\\n", error);
+			else printf("[JoyShock HID DIAG] hid_open_path returned null without error text\\n");
 		}
 
 		cur_dev = cur_dev->next;
 	}
 	hid_free_enumeration(devs);
+	printf("[JoyShock HID DIAG] Scan summary: enumerated=%d sonyInterfaces=%d supported=%d opened=%d active=%d\\n",
+		enumeratedCount, sonyInterfaceCount, supportedCount, openedCount, (int)_joyshocks.size());
 
 	// init joyshocks:
 	for (std::pair<int, JoyShock*> pair : _joyshocks)
