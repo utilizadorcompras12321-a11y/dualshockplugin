@@ -131,8 +131,12 @@ bool handle_input(JoyShock *jc, uint8_t *packet, int len, bool &hasIMU) {
 			if ((hat > 0) & (hat < 4)) jc->simple_state.buttons |= JSMASK_RIGHT; // right = NE | E | SE
 			if ((hat > 4) & (hat < 8)) jc->simple_state.buttons |= JSMASK_LEFT; // left = SW | W | NW
 
-			jc->simple_state.buttons |= ((int)(packet[indexOffset+5] >> 4) << JSOFFSET_W) & JSMASK_W;
-			jc->simple_state.buttons |= ((int)(packet[indexOffset+5] >> 7) << JSOFFSET_N) & JSMASK_N;
+			// DS4 face buttons occupy bits 4..7 in report byte 5:
+			// Square=West, Cross=South, Circle=East, Triangle=North.
+			jc->simple_state.buttons |= ((int)(packet[indexOffset+5] >> 4) & 1) << JSOFFSET_W;
+			jc->simple_state.buttons |= ((int)(packet[indexOffset+5] >> 5) & 1) << JSOFFSET_S;
+			jc->simple_state.buttons |= ((int)(packet[indexOffset+5] >> 6) & 1) << JSOFFSET_E;
+			jc->simple_state.buttons |= ((int)(packet[indexOffset+5] >> 7) & 1) << JSOFFSET_N;
 			jc->simple_state.buttons |= ((int)(packet[indexOffset+5] >> 5) << JSOFFSET_S) & JSMASK_S;
 			jc->simple_state.buttons |= ((int)(packet[indexOffset+5] >> 6) << JSOFFSET_E) & JSMASK_E;
 			jc->simple_state.buttons |= ((int)(packet[indexOffset+6] >> 6) << JSOFFSET_LCLICK) & JSMASK_LCLICK;
