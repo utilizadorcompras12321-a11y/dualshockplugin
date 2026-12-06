@@ -11,7 +11,7 @@ bool handle_input(JoyShock *jc, uint8_t *packet, int len, bool &hasIMU) {
 	{
 		const uint8_t ExpectedReport = jc->is_usb ? 0x01 : 0x11;
 		if (packet[0] != ExpectedReport || len < 45) return false;
-		if (jc->is_usb && (packet[31] & 0x04) != 0) return false; // DS4 dongle: no controller connected
+		if (jc->is_dongle && jc->is_usb && (packet[31] & 0x04) != 0) return false; // dongle: no controller connected
 	}
 	else if (jc->controller_type == ControllerType::s_ds)
 	{
@@ -72,7 +72,7 @@ bool handle_input(JoyShock *jc, uint8_t *packet, int len, bool &hasIMU) {
 		}
 		else {
 			isValid = packet[0] == 0x01;
-			if (isValid && (packet[31] & 0x04) == 0x04)
+			if (jc->is_dongle && isValid && (packet[31] & 0x04) == 0x04)
 				return false; // ignore packets from Dongle with no connected controller
 		}
 		if (isValid) {
