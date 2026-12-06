@@ -272,6 +272,12 @@ int JslConnectDevices()
 	_connectedLock.lock();
 
 	int res = hid_init();
+	if (res != 0)
+	{
+		printf("JoyShockLibrary: hid_init failed\\n");
+		_connectedLock.unlock();
+		return (int)_joyshocks.size();
+	}
 
 	devs = hid_enumerate(0x0, 0x0);
 	cur_dev = devs;
@@ -288,12 +294,14 @@ int JslConnectDevices()
 			isSwitch = true;
 			break;
 		case DS_VENDOR:
-			isSupported = cur_dev->product_id == DS4_USB ||
+			// Ignore Sony vendor-defined HID collections; use the standard gamepad interface.
+			isSupported = cur_dev->usage_page < 0xFF00 &&
+				(cur_dev->product_id == DS4_USB ||
 				cur_dev->product_id == DS4_USB_V2 ||
 				cur_dev->product_id == DS4_USB_DONGLE ||
 				cur_dev->product_id == DS4_BT ||
 				cur_dev->product_id == DS_USB ||
-				cur_dev->product_id == DS_USB_V2;
+				cur_dev->product_id == DS_USB_V2);
 			break;
 		case BROOK_DS4_VENDOR:
 			isSupported = cur_dev->product_id == BROOK_DS4_USB;
@@ -309,6 +317,15 @@ int JslConnectDevices()
 
 		const std::string path = std::string(cur_dev->path);
 		auto iter = _byPath.find(path);
+
+		// Periodic scans must not reopen an active HID path. Reopening it
+		// replaces the handle while the old polling thread may still use it.
+		if (iter != _byPath.end())
+		{
+			cur_dev = cur_dev->next;
+			continue;
+		}
+
 		JoyShock* currentJc = nullptr;
 		bool isSameController = false;
 		if (iter != _byPath.end())
@@ -385,6 +402,19 @@ int JslConnectDevices()
 				thread->detach();
 				delete thread;
 				currentJc->thread = nullptr;
+			}
+		}
+
+		else
+		{
+			const wchar_t* error = hid_error(nullptr);
+			if (error != nullptr)
+			{
+				fwprintf(stderr, L"JoyShockLibrary: failed to open HID path (%ls)\\n", error);
+			}
+			else
+			{
+				printf("JoyShockLibrary: failed to open HID path\\n");
 			}
 		}
 
