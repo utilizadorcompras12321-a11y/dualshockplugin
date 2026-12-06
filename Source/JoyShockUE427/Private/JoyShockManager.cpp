@@ -20,7 +20,7 @@ static const int32 GMaxHandles = 16;
 void FJoyShockManager::Startup()
 {
 	bStarted = true;
-	NextScanTime = 0.0; // scan on the first Update
+	NextScanTime.store(0.0, std::memory_order_relaxed); // scan on the first Update
 }
 
 void FJoyShockManager::Shutdown()
@@ -52,13 +52,14 @@ void FJoyShockManager::KickScan()
 	Async(EAsyncExecution::ThreadPool, [this]()
 	{
 		JslConnectDevices();
+		NextScanTime.store(FPlatformTime::Seconds() + 2.0, std::memory_order_release);
 		bScanInFlight = false;
 	});
 }
 
 void FJoyShockManager::RequestRescan()
 {
-	NextScanTime = 0.0;
+	NextScanTime.store(0.0, std::memory_order_release);
 }
 
 void FJoyShockManager::Update(TArray<int32>& OutAdded, TArray<int32>& OutRemoved)
@@ -69,10 +70,9 @@ void FJoyShockManager::Update(TArray<int32>& OutAdded, TArray<int32>& OutRemoved
 	}
 
 	const double Now = FPlatformTime::Seconds();
-	if (Now >= NextScanTime && !bScanInFlight)
+	if (Now >= NextScanTime.load(std::memory_order_acquire) && !bScanInFlight)
 	{
 		// Keep hot-plug latency low even after the first controller is connected.
-		NextScanTime = Now + 2.0;
 		KickScan();
 	}
 
