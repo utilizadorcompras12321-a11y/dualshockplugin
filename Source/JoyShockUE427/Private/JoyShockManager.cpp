@@ -31,9 +31,9 @@ void FJoyShockManager::Shutdown()
 	}
 	bStarted = false;
 
-	// Never dispose while a background scan still holds the library lock.
-	const double Deadline = FPlatformTime::Seconds() + 3.0;
-	while (bScanInFlight && FPlatformTime::Seconds() < Deadline)
+	// The scan captures this manager and owns the JoyShockLibrary connection lock.
+	// Wait for it to finish before disposing the library or destroying this manager.
+	while (bScanInFlight)
 	{
 		FPlatformProcess::Sleep(0.01f);
 	}
