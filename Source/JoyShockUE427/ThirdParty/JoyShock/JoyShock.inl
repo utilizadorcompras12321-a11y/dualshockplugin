@@ -767,16 +767,15 @@ public:
 		printf("Enabling IMU data...\n");
 		if (controller_type == ControllerType::s_ds4)
 		{
-			if (is_usb)
+			// DS4 USB reports already contain motion data; the 0x05 feature report
+			// is a Bluetooth-only calibration request. Do not resend LED/output
+			// initialization here: this function can be called from the polling
+			// worker while recovering missing IMU samples.
+			if (!is_usb)
 			{
-				init_ds4_usb();
 				enable_gyro_ds4_bt(buf, bufLength);
 			}
-			else
-			{
-				init_ds4_bt();
-				enable_gyro_ds4_bt(buf, bufLength);
-			}
+			return;
 		}
 		else
 		{
