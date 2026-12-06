@@ -852,6 +852,7 @@ public:
 		{
 			printf("Could not initialise %s! Will try again later.\n", this->name.c_str());
 		}
+		initialised = result;
 		return result;
 	}
 
@@ -879,9 +880,7 @@ public:
 
 				// it's usb!
 				is_usb = true;
-
-				init_usb();
-				return 1;
+				return init_usb();
 
 				break;
 			}
@@ -930,6 +929,7 @@ public:
 		// get calibration data:
 		printf("Getting calibration data...\n");
 		result = get_switch_controller_info();
+		initialised = result;
 
 		return result;
 	}
