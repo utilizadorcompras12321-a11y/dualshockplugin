@@ -33,8 +33,6 @@ namespace
 
 	const float GTriggerThreshold = 0.12f; // same as XInput (30/255)
 	const float GStickThreshold = 0.5f;
-	const float GInitialRepeatDelay = 0.2f;
-	const float GRepeatDelay = 0.1f;
 }
 
 FJoyShockInputDevice::FJoyShockInputDevice(const TSharedRef<FGenericApplicationMessageHandler>& InMessageHandler)
@@ -132,8 +130,6 @@ void FJoyShockInputDevice::SendControllerEvents()
 		Pads.FindOrAdd(Id);
 	}
 
-	const double Now = FPlatformTime::Seconds();
-
 	for (TPair<int32, FPadState>& Pair : Pads)
 	{
 		const int32 ControllerId = Pair.Key;
@@ -176,16 +172,10 @@ void FJoyShockInputDevice::SendControllerEvents()
 			if (bIs && !bWas)
 			{
 				MessageHandler->OnControllerButtonPressed(KeyNames[Slot], ControllerId, false);
-				Pad.NextRepeat[Slot] = Now + GInitialRepeatDelay;
 			}
 			else if (!bIs && bWas)
 			{
 				MessageHandler->OnControllerButtonReleased(KeyNames[Slot], ControllerId, false);
-			}
-			else if (bIs && Now >= Pad.NextRepeat[Slot])
-			{
-				MessageHandler->OnControllerButtonPressed(KeyNames[Slot], ControllerId, true);
-				Pad.NextRepeat[Slot] = Now + GRepeatDelay;
 			}
 		}
 		Pad.Digital = NewDigital;
