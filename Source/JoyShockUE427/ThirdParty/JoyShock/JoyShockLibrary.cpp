@@ -250,6 +250,32 @@ int JslConnectDevices()
 
 	_connectedLock.lock();
 
+	// Reap workers that exited after a physical disconnect. Joining and deleting
+	// here keeps object lifetime under the connection manager, never the worker.
+	for (auto it = _joyshocks.begin(); it != _joyshocks.end();)
+	{
+		JoyShock* jc = it->second;
+		if (jc->thread_finished.load(std::memory_order_acquire))
+		{
+			if (jc->thread != nullptr)
+			{
+				if (jc->thread->joinable())
+				{
+					jc->thread->join();
+				}
+				delete jc->thread;
+				jc->thread = nullptr;
+			}
+			_byPath.erase(jc->path);
+			delete jc;
+			it = _joyshocks.erase(it);
+		}
+		else
+		{
+			++it;
+		}
+	}
+
 	int res = hid_init();
 	if (res != 0)
 	{
@@ -447,10 +473,7 @@ void JslDisconnectAndDisposeAll()
 		for (const auto& pair : _joyshocks)
 		{
 			JoyShock* jc = pair.second;
-			// The worker must not erase or delete its owner during controlled shutdown.
-			jc->delete_on_finish = false;
-			jc->remove_on_finish = false;
-			jc->cancel_thread = true;
+			jc->cancel_thread.store(true, std::memory_order_release);
 			devices.push_back(jc);
 		}
 	}
