@@ -477,6 +477,17 @@ int JslGetConnectedDeviceHandles(int* deviceHandleArray, int size)
 		{
 			break;
 		}
+
+		const JoyShock* jc = pair.second;
+		// Expose only devices whose HID initialization completed and whose
+		// polling worker is running. This keeps half-initialized devices out of
+		// the Unreal input layer while scans proceed without the state lock.
+		if (jc == nullptr || !jc->initialised || jc->thread == nullptr ||
+			jc->thread_finished.load(std::memory_order_acquire))
+		{
+			continue;
+		}
+
 		deviceHandleArray[i++] = pair.first;
 	}
 	return i;
