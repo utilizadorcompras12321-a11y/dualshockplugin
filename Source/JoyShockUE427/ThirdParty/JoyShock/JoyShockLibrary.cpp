@@ -499,11 +499,8 @@ int JslGetConnectedDeviceHandles(int* deviceHandleArray, int size)
 			continue;
 		}
 
-		// initialised is written while holding modifying_lock during setup.
-		std::lock_guard<std::mutex> ioLock(jc->modifying_lock);
-		// Expose only devices whose HID initialization completed and whose
-		// polling worker is running. This keeps half-initialized devices out of
-		// the Unreal input layer while scans proceed without the state lock.
+		// initialised and thread_finished are atomic; thread is protected by
+		// _connectedLock. Publish only fully initialized, active devices.
 		if (!jc->initialised || jc->thread == nullptr ||
 			jc->thread_finished.load(std::memory_order_acquire))
 		{
