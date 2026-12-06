@@ -1572,7 +1572,13 @@ public:
 			pkt->subcmd = 0x11;
 			pkt->offset = offset;
 			pkt->size = write_len;
-			for (int i = 0; i < write_len; i++) {
+			// Compact the naturally aligned C++ struct into the packed HID wire layout.
+			for (int i = 11; i < 22; ++i)
+			{
+				buf[i] = buf[i + 3];
+			}
+			for (int i = 0; i < write_len; ++i)
+			{
 				buf[0x10 + i] = test_buf[i];
 			}
 			if (hid_write(handle, buf, sizeof(*hdr) + sizeof(*pkt) + write_len) <= 0)
