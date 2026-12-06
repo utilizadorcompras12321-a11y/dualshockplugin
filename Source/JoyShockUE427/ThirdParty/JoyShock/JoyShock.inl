@@ -238,6 +238,11 @@ public:
 
 	void enable_gyro_ds4_bt(unsigned char *buf, int bufLength)
 	{
+		if (buf == nullptr || bufLength < 41)
+		{
+			return;
+		}
+
 		// gyro is enabled by getting feature report 0x05 on BT controllers.
 		// in addition, this request is also responsible for getting current calibration info.
 		buf[0] = 0x05; // controller calibration request for BT
