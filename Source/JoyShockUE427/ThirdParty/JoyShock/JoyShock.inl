@@ -762,6 +762,7 @@ public:
 			if (is_usb)
 			{
 				init_ds4_usb();
+				enable_gyro_ds4_bt(buf, bufLength);
 			}
 			else
 			{
