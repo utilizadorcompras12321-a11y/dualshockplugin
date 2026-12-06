@@ -351,6 +351,7 @@ int JslConnectDevices()
 	// continue to deliver input while another device is being discovered.
 	for (JoyShock* jc : pendingInitialisation)
 	{
+		std::lock_guard<std::mutex> ioLock(jc->modifying_lock);
 		if (!jc->initialised)
 		{
 			if (jc->controller_type == ControllerType::s_ds4)
