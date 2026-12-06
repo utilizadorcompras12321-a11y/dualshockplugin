@@ -11,6 +11,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <shared_mutex>
+#include <algorithm>
 
 #ifdef __GNUC__
 #define _wcsdup wcsdup
@@ -1506,9 +1507,9 @@ public:
 
 	// SPI (@CTCaer):
 	bool get_spi_data(uint32_t offset, const uint8_t read_len, uint8_t *test_buf) {
-		int res;
+		int res = 0;
 		uint8_t buf[0x100];
-		while (1) {
+		for (int attempt = 0; attempt < 125; ++attempt) {
 			memset(buf, 0, sizeof(buf));
 			auto hdr = (brcm_hdr *)buf;
 			auto pkt = (brcm_cmd_01 *)(hdr + 1);
@@ -1529,32 +1530,35 @@ public:
 				buf[i] = buf[i + 3];
 			}
 
-			res = hid_write(handle, buf, sizeof(*hdr) + sizeof(*pkt));
-
-			res = hid_read_timeout(handle, buf, sizeof(buf), 1000);
-			if (res == 0)
+			if (hid_write(handle, buf, sizeof(*hdr) + sizeof(*pkt)) <= 0)
 			{
 				return false;
 			}
 
-			if ((*(uint16_t*)&buf[0xD] == 0x1090) && (*(uint32_t*)&buf[0xF] == offset)) {
-				break;
+			res = hid_read_timeout(handle, buf, sizeof(buf), 1000);
+			if (res <= 0 || res < 0x14 + read_len)
+			{
+				return false;
 			}
-		}
-		if (res >= 0x14 + read_len) {
-			for (int i = 0; i < read_len; i++) {
-				test_buf[i] = buf[0x14 + i];
+
+			if (buf[0xD] == 0x90 && buf[0xE] == 0x10 &&
+				(uint32_t)buf[0xF] + ((uint32_t)buf[0x10] << 8) + ((uint32_t)buf[0x11] << 16) + ((uint32_t)buf[0x12] << 24) == offset)
+			{
+				for (int i = 0; i < read_len; ++i)
+				{
+					test_buf[i] = buf[0x14 + i];
+				}
+				return true;
 			}
 		}
 
-		return true;
+		return false;
 	}
 
 	int write_spi_data(uint32_t offset, const uint8_t write_len, uint8_t* test_buf) {
-		int res;
+		int res = 0;
 		uint8_t buf[0x100];
-		int error_writing = 0;
-		while (1) {
+		for (int attempt = 0; attempt < 125; ++attempt) {
 			memset(buf, 0, sizeof(buf));
 			auto hdr = (brcm_hdr *)buf;
 			auto pkt = (brcm_cmd_01 *)(hdr + 1);
@@ -1570,20 +1574,24 @@ public:
 			for (int i = 0; i < write_len; i++) {
 				buf[0x10 + i] = test_buf[i];
 			}
-			res = hid_write(handle, buf, sizeof(*hdr) + sizeof(*pkt) + write_len);
-
-			res = hid_read(handle, buf, sizeof(buf));
-
-			if (*(uint16_t*)&buf[0xD] == 0x1180)
-				break;
-
-			error_writing++;
-			if (error_writing == 125) {
+			if (hid_write(handle, buf, sizeof(*hdr) + sizeof(*pkt) + write_len) <= 0)
+			{
 				return 1;
+			}
+
+			res = hid_read_timeout(handle, buf, sizeof(buf), 1000);
+			if (res <= 0)
+			{
+				return 1;
+			}
+
+			if (res >= 0x0F && buf[0xD] == 0x80 && buf[0xE] == 0x11)
+			{
+				return 0;
 			}
 		}
 
-		return 0;
+		return 1;
 
 	}
 };
