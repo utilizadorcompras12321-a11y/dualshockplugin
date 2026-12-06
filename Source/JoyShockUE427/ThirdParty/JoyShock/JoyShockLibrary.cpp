@@ -392,35 +392,42 @@ int JslConnectDevices()
 
 	unsigned char buf[64];
 
-	// set lights:
-	//printf("setting LEDs...\n");
+	// Configure outputs once, immediately before starting each successfully initialized device.
+	// Rewriting output reports on every two-second scan interferes with active rumble and HID polling.
 	int switchIndex = 1;
 	int dualSenseIndex = 1;
 	for (std::pair<int, JoyShock*> pair : _joyshocks)
 	{
-		JoyShock *jc = pair.second;
+		JoyShock* jc = pair.second;
+		const bool bNeedsWorker = jc->thread == nullptr;
 
-		// restore colours if we have them set for this controller
-		switch (jc->controller_type)
+		if (jc->controller_type == ControllerType::n_switch)
 		{
-		case ControllerType::s_ds4:
+			if (bNeedsWorker && jc->initialised)
+			{
+				jc->player_number = switchIndex;
+				memset(buf, 0x00, sizeof(buf));
+				buf[0] = (unsigned char)jc->player_number;
+				jc->send_subcommand(0x01, 0x30, buf, 1);
+			}
+			++switchIndex;
+		}
+		else if (jc->controller_type == ControllerType::s_ds && bNeedsWorker && jc->initialised)
+		{
+			jc->set_ds5_rumble_light(0, 0, jc->led_r, jc->led_g, jc->led_b, dualSenseIndex);
+			++dualSenseIndex;
+		}
+		else if (jc->controller_type == ControllerType::s_ds)
+		{
+			++dualSenseIndex;
+		}
+		else if (jc->controller_type == ControllerType::s_ds4 && bNeedsWorker && jc->initialised)
+		{
 			jc->set_ds4_rumble_light(0, 0, jc->led_r, jc->led_g, jc->led_b);
-			break;
-		case ControllerType::s_ds:
-			jc->set_ds5_rumble_light(0, 0, jc->led_r, jc->led_g, jc->led_b, dualSenseIndex++);
-			break;
-		case ControllerType::n_switch:
-			jc->player_number = switchIndex++;
-			memset(buf, 0x00, 0x40);
-			buf[0] = (unsigned char)jc->player_number;
-			jc->send_subcommand(0x01, 0x30, buf, 1);
-			break;
 		}
 
-		// threads for polling
-		if (jc->thread == nullptr)
+		if (bNeedsWorker && jc->initialised)
 		{
-			printf("\tstarting new thread\n");
 			jc->thread = new std::thread(pollIndividualLoop, jc);
 		}
 	}
