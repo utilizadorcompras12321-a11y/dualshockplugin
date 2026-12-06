@@ -1127,11 +1127,11 @@ int HID_API_EXPORT HID_API_CALL hid_read_timeout(hid_device *dev, unsigned char 
 				/* WAIT_FAILED (or any unexpected result) is an I/O error, not
 				   a timeout. Retire the pending operation so the caller can retry
 				   with a fresh overlapped read instead of getting stuck forever. */
+				register_winapi_error(dev, L"hid_read_timeout/WaitForSingleObject");
 				CancelIo(dev->device_handle);
 				/* Do not reuse the OVERLAPPED structure until cancellation completes. */
 				GetOverlappedResult(dev->device_handle, &dev->ol, &bytes_read, TRUE);
 				dev->read_pending = FALSE;
-				register_winapi_error(dev, L"hid_read_timeout/WaitForSingleObject");
 				res = FALSE;
 				goto end_of_function;
 			}
