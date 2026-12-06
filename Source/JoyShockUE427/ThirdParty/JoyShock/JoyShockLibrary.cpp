@@ -460,18 +460,22 @@ int JslConnectDevices()
 
 int JslGetConnectedDeviceHandles(int* deviceHandleArray, int size)
 {
-	int i = 0;
-	_connectedLock.lock_shared();
-	for (std::pair<int, JoyShock*> pair : _joyshocks)
+	if (deviceHandleArray == nullptr || size <= 0)
 	{
-		if (i >= size) {
+		return 0;
+	}
+
+	int i = 0;
+	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
+	for (const auto& pair : _joyshocks)
+	{
+		if (i >= size)
+		{
 			break;
 		}
-		deviceHandleArray[i] = pair.first;
-		i++;
+		deviceHandleArray[i++] = pair.first;
 	}
-	_connectedLock.unlock_shared();
-	return i; // return num actually found
+	return i;
 }
 
 void JslDisconnectAndDisposeAll()
