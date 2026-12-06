@@ -114,7 +114,10 @@ void FJoyShockInputDevice::SendControllerEvents()
 	}
 
 	TArray<int32> Added, Removed;
-	Manager->Update(Added, Removed);
+	if (!Manager->Update(Added, Removed))
+	{
+		return; // the scan owns the library lock; never stall the game thread on HID enumeration
+	}
 
 	for (int32 Id : Removed)
 	{
