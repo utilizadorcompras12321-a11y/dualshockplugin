@@ -325,16 +325,18 @@ public:
 			unsigned char buf[64];
 			memset(buf, 0, sizeof(buf));
 
-			// Feature report 0x05 is the DS4 Bluetooth calibration request.
-			// Do not send it to USB interfaces.
-			if (!this->is_usb)
+			// Feature report 0x05 requests the DS4 Bluetooth calibration/full
+			// report. For an UNKNOWN HID bus we must also request it: Bluetooth
+			// initially emits a short 0x01 report which is not a USB report.
+			// USB devices may reject this feature request; that does not alter
+			// their input stream, and their full 0x01 report identifies USB.
+			if (!this->is_usb || !this->transport_known)
 			{
 				enable_gyro_ds4_bt(buf, sizeof(buf));
 			}
 
-			// If HIDAPI cannot identify the bus, transport is detected from the
-			// first input report in handle_input(). Do not consume a report here
-			// or assume USB after an arbitrary 100 ms timeout.
+			// The transport is confirmed by the first full input report in
+			// handle_input(), not by the initial short Bluetooth 0x01 packet.
 		}
 		else if (this->controller_type == ControllerType::s_ds) {
 			unsigned char buf[64];
