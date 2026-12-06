@@ -32,9 +32,9 @@ bool handle_input(JoyShock *jc, uint8_t *packet, int len, bool &hasIMU) {
 	auto time_now = std::chrono::steady_clock::now();
 	jc->delta_time = (float)(std::chrono::duration_cast<std::chrono::microseconds>(time_now - jc->last_polled).count() / 1000000.0);
 	jc->last_polled = time_now;
+	jc->modifying_lock.lock();
 	if (jc->cue_motion_reset)
 	{
-		//printf("RESET motion\n");
 		jc->cue_motion_reset = false;
 		jc->motion.Reset();
 	}
@@ -49,6 +49,7 @@ bool handle_input(JoyShock *jc, uint8_t *packet, int len, bool &hasIMU) {
 			jc->motion.PauseContinuousCalibration();
 		}
 	}
+	jc->modifying_lock.unlock();
 	// ds4
 	if (jc->controller_type == ControllerType::s_ds4) {
 		int indexOffset = 0;
