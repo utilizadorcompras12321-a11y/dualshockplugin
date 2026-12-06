@@ -869,6 +869,7 @@ float JslGetStickStep(int deviceId)
 			return 1.0f / 128.0;
 		}
 		else {
+			std::lock_guard<std::mutex> calibrationLock(jc->modifying_lock);
 			const uint16_t* Calibration = jc->left_right == 2 ? jc->stick_cal_x_r : jc->stick_cal_x_l;
 			const uint16_t Range = Calibration[2] > Calibration[1]
 				? (uint16_t)(Calibration[2] - Calibration[1]) : 0;
