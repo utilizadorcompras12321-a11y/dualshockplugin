@@ -1015,6 +1015,7 @@ JSL_SETTINGS JslGetControllerInfoAndSettings(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		std::lock_guard<std::mutex> motionLock(jc->modifying_lock);
 		JSL_SETTINGS settings;
 
