@@ -524,7 +524,8 @@ void JslDisconnectAndDisposeAll()
 			}
 			else if (jc->controller_type == ControllerType::s_ds)
 			{
-				// DualSense currently has no separate deinitialisation command.
+				// Stop DualSense rumble and restore its light state before closing the HID handle.
+				jc->set_ds5_rumble_light(0, 0, jc->led_r, jc->led_g, jc->led_b, jc->player_number);
 			}
 			else if (jc->is_usb)
 			{
