@@ -30,12 +30,10 @@ private:
 	struct FPadState
 	{
 		uint32 Digital = 0;
-		double NextRepeat[NumDigitalKeys];
 		float Axes[6];
 		float Rumble[4]; // LeftLarge, LeftSmall, RightLarge, RightSmall
 		FPadState()
 		{
-			for (double& D : NextRepeat) { D = 0.0; }
 			for (float& A : Axes) { A = 0.f; }
 			for (float& R : Rumble) { R = 0.f; }
 		}
