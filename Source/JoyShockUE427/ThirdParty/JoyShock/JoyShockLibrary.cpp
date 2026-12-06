@@ -212,6 +212,10 @@ void pollIndividualLoop(JoyShock *jc) {
 
 	if (jc->cancel_thread)
 	{
+		// A read timeout/disconnect may have set these flags while shutdown was waiting.
+		// Cancellation means the owner (which joins this thread) is responsible for deletion.
+		jc->delete_on_finish = false;
+		jc->remove_on_finish = false;
 		printf("\tending cancelled thread\n");
 	}
 	else
