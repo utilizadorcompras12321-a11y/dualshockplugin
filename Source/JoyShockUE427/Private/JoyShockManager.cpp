@@ -47,7 +47,7 @@ void FJoyShockManager::KickScan()
 {
 	if (bScanInFlight)
 	{
-		return false;
+		return;
 	}
 	bScanInFlight = true;
 	Async(EAsyncExecution::ThreadPool, [this]()
@@ -88,7 +88,7 @@ bool FJoyShockManager::Update(TArray<int32>& OutAdded, TArray<int32>& OutRemoved
 	// Do not block Unreal's game thread waiting for that scan; sync on the next frame.
 	if (bScanInFlight)
 	{
-		return;
+		return false;
 	}
 
 	int Handles[GMaxHandles];
