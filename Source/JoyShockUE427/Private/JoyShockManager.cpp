@@ -46,7 +46,7 @@ void FJoyShockManager::KickScan()
 {
 	if (bScanInFlight)
 	{
-		return;
+		return false;
 	}
 	bScanInFlight = true;
 	Async(EAsyncExecution::ThreadPool, [this]()
@@ -69,11 +69,11 @@ void FJoyShockManager::RequestRescan()
 	NextScanTime.store(0.0, std::memory_order_release);
 }
 
-void FJoyShockManager::Update(TArray<int32>& OutAdded, TArray<int32>& OutRemoved)
+bool FJoyShockManager::Update(TArray<int32>& OutAdded, TArray<int32>& OutRemoved)
 {
 	if (!bStarted)
 	{
-		return;
+		return false;
 	}
 
 	const double Now = FPlatformTime::Seconds();
@@ -142,6 +142,7 @@ void FJoyShockManager::Update(TArray<int32>& OutAdded, TArray<int32>& OutRemoved
 			JslSetAutomaticCalibration(Handles[i], true);
 		}
 	}
+	return true;
 }
 
 bool FJoyShockManager::TryGetHandle(int32 ControllerId, int32& OutHandle) const
