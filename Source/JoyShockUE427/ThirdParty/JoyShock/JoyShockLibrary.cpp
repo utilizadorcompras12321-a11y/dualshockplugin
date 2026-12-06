@@ -274,7 +274,7 @@ int JslConnectDevices()
 	int res = hid_init();
 	if (res != 0)
 	{
-		printf("JoyShockLibrary: hid_init failed\\n");
+		printf("JoyShockLibrary: hid_init failed\n");
 		_connectedLock.unlock();
 		return (int)_joyshocks.size();
 	}
@@ -410,11 +410,11 @@ int JslConnectDevices()
 			const wchar_t* error = hid_error(nullptr);
 			if (error != nullptr)
 			{
-				fwprintf(stderr, L"JoyShockLibrary: failed to open HID path (%ls)\\n", error);
+				fwprintf(stderr, L"JoyShockLibrary: failed to open HID path (%ls)\n", error);
 			}
 			else
 			{
-				printf("JoyShockLibrary: failed to open HID path\\n");
+				printf("JoyShockLibrary: failed to open HID path\n");
 			}
 		}
 
