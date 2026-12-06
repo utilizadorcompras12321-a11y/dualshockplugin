@@ -583,8 +583,6 @@ public:
 	}
 
 	bool get_switch_controller_info() {
-		bool result = false;
-
 		memset(factory_stick_cal, 0, 0x12);
 		memset(device_colours, 0, 0xC);
 		memset(user_stick_cal, 0, 0x16);
