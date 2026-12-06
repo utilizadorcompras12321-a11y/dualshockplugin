@@ -145,7 +145,7 @@ void pollIndividualLoop(JoyShock* jc)
 
 		{
 			std::unique_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
-			if (handle_input(jc, buf, sizeof(buf), hasIMU))
+			if (handle_input(jc, buf, res, hasIMU))
 			{
 				currentState = jc->simple_state;
 				previousState = jc->last_simple_state;
