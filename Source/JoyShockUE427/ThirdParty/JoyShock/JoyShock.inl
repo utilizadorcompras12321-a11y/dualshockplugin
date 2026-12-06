@@ -10,6 +10,7 @@
 #include "tools.inl"
 #include <cstring>
 #include <cstdlib>
+#include <shared_mutex>
 
 #ifdef __GNUC__
 #define _wcsdup wcsdup
@@ -84,6 +85,7 @@ public:
 	int gyroSpace = 0;
 
 	std::mutex modifying_lock;
+	std::shared_timed_mutex state_lock;
 
 	int8_t dstick;
 	uint8_t battery;
@@ -130,12 +132,11 @@ public:
 	unsigned int right_grip_colour = 0xFFFFFF;
 
 	int player_number = 0;
-	std::atomic<int> reuse_counter{ 0 };
-
-	// These flags are read by the polling thread and written by the connection manager.
+// Polling thread lifecycle. The worker only marks completion; the connection manager joins and deletes it.
 	std::atomic<bool> cancel_thread{ false };
-	std::atomic<bool> delete_on_finish{ false };
-	std::atomic<bool> remove_on_finish{ true };
+	std::atomic<bool> thread_finished{ false };
+	std::atomic<bool> disconnected{ false };
+	std::atomic<bool> disconnect_timed_out{ false };
 	std::thread* thread = nullptr;
 
 	// for calibration:
@@ -763,12 +764,12 @@ public:
 		{
 			if (is_usb)
 			{
-				init_ds4_bt();
-				enable_gyro_ds4_bt(buf, bufLength);
+				init_ds4_usb();
 			}
 			else
 			{
-				init_ds4_usb();
+				init_ds4_bt();
+				enable_gyro_ds4_bt(buf, bufLength);
 			}
 		}
 		else
