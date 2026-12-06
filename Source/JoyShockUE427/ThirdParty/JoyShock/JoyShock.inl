@@ -302,7 +302,7 @@ public:
 			this->name = std::string("DualSense");
 			this->left_right = 3; // left and right?
 			this->controller_type = ControllerType::s_ds;
-			this->is_usb = true; // for now, only usb
+			this->is_usb = dev->bus_type != HID_API_BUS_BLUETOOTH;
 		}
 
 		this->serial = dev->serial_number != nullptr ? _wcsdup(dev->serial_number) : nullptr;
@@ -328,21 +328,18 @@ public:
 			}
 		}
 		else if (this->controller_type == ControllerType::s_ds) {
-            unsigned char buf[64];
-            memset(buf, 0, 64);
+			unsigned char buf[64];
+			memset(buf, 0, sizeof(buf));
 
-            // We can reuse the same command on the DS5 to enable Full Mode.
-            enable_gyro_ds4_bt(buf, 64);
+			// We can reuse the same command on the DS5 to enable Full Mode.
+			enable_gyro_ds4_bt(buf, sizeof(buf));
 
-            hid_read_timeout(handle, buf, 64, 100);
-
-            // The DS's protocol is literally so similar to the DS4 that we can reuse the same reports to get the same results.
-            // Meet the new boss - the same as the old boss.
-            if (buf[0] == 0x31) {
-                this->is_usb = false;
-            }
-
-        }
+			// Use HIDAPI's transport metadata; only sniff a report on unknown backends.
+			if (dev->bus_type == HID_API_BUS_UNKNOWN) {
+				hid_read_timeout(handle, buf, sizeof(buf), 100);
+				if (buf[0] == 0x31) this->is_usb = false;
+			}
+		}
 	}
 
 	JoyShock(struct hid_device_info* dev, hid_device* inHandle, int uniqueHandle, const std::string& inPath) {
