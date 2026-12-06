@@ -87,8 +87,8 @@ public:
 	std::mutex modifying_lock;
 	std::shared_timed_mutex state_lock;
 
-	int8_t dstick;
-	uint8_t battery;
+	int8_t dstick = 0;
+	uint8_t battery = 0;
 
 	int global_count = 0;
 
@@ -135,8 +135,6 @@ public:
 // Polling thread lifecycle. The worker only marks completion; the connection manager joins and deletes it.
 	std::atomic<bool> cancel_thread{ false };
 	std::atomic<bool> thread_finished{ false };
-	std::atomic<bool> disconnected{ false };
-	std::atomic<bool> disconnect_timed_out{ false };
 	std::thread* thread = nullptr;
 
 	// for calibration:
