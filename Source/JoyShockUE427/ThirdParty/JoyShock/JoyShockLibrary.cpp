@@ -29,20 +29,17 @@ std::unordered_map<std::string, int> _pathHandle;
 // https://stackoverflow.com/questions/41206861/atomic-increment-and-return-counter
 static std::atomic<int> _joyshockHandleCounter;
 
-static int GetUniqueHandle(const std::string &path)
+static int GetUniqueHandle(const std::string& path)
 {
-	_pathHandleLock.lock();
+	std::lock_guard<std::mutex> lock(_pathHandleLock);
 	auto iter = _pathHandle.find(path);
-
 	if (iter != _pathHandle.end())
 	{
-		_pathHandleLock.unlock();
 		return iter->second;
 	}
+
 	const int handle = _joyshockHandleCounter++;
 	_pathHandle.emplace(path, handle);
-	_pathHandleLock.unlock();
-
 	return handle;
 }
 
