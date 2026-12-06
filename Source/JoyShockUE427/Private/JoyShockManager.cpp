@@ -93,6 +93,9 @@ bool FJoyShockManager::Update(TArray<int32>& OutAdded, TArray<int32>& OutRemoved
 
 	int Handles[GMaxHandles];
 	const int32 Count = FMath::Clamp<int32>(JslGetConnectedDeviceHandles(Handles, GMaxHandles), 0, GMaxHandles);
+	// The library stores devices in an unordered_map. Sort session handles so
+	// initial Unreal ControllerIds are assigned deterministically.
+	Algo::Sort(Handles, Count);
 
 	// Removed
 	for (auto It = IdToHandle.CreateIterator(); It; ++It)
