@@ -2,7 +2,6 @@
 #include "JoyShockManager.h"
 #include "JoyShockUE427.h"
 #include "JoyShockLibrary.h"
-#include "HAL/PlatformTime.h"
 
 namespace
 {
