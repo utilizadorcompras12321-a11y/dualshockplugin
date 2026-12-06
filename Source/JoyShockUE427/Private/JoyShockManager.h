@@ -16,7 +16,7 @@ public:
 	void Shutdown();
 
 	/** Game thread. Syncs the handle list; reports ControllerIds that appeared / disappeared since last call. */
-	void Update(TArray<int32>& OutAdded, TArray<int32>& OutRemoved);
+	bool Update(TArray<int32>& OutAdded, TArray<int32>& OutRemoved);
 
 	/** Asks for a device scan as soon as possible (the scan itself runs on a worker thread). */
 	void RequestRescan();
