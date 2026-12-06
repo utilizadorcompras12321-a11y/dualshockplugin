@@ -119,6 +119,7 @@ public:
 
 	ControllerType controller_type = ControllerType::n_switch;
 	bool is_usb = false;
+	bool is_dongle = false;
 
 	unsigned char small_rumble = 0;
 	unsigned char big_rumble = 0;
@@ -309,6 +310,7 @@ public:
 
 		//printf("Found device %c: %ls %s\n", L_OR_R(this->left_right), this->serial, dev->path);
 		this->handle = inHandle;
+		this->is_dongle = dev->vendor_id == DS_VENDOR && dev->product_id == DS4_USB_DONGLE;
 
 		if (this->controller_type == ControllerType::s_ds4) {
 			unsigned char buf[64];
