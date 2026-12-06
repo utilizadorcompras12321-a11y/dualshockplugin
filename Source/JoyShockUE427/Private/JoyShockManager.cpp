@@ -95,15 +95,21 @@ bool FJoyShockManager::Update(TArray<int32>& OutAdded, TArray<int32>& OutRemoved
 	const int32 Count = FMath::Clamp<int32>(JslGetConnectedDeviceHandles(Handles, GMaxHandles), 0, GMaxHandles);
 	// The library stores devices in an unordered_map. Sort session handles so
 	// initial Unreal ControllerIds are assigned deterministically.
-	Algo::Sort(Handles, Count);
+	TArray<int32> ConnectedHandles;
+	ConnectedHandles.Reserve(Count);
+	for (int32 i = 0; i < Count; ++i)
+	{
+		ConnectedHandles.Add(Handles[i]);
+	}
+	ConnectedHandles.Sort();
 
 	// Removed
 	for (auto It = IdToHandle.CreateIterator(); It; ++It)
 	{
 		bool bStillThere = false;
-		for (int32 i = 0; i < Count; ++i)
+		for (int32 i = 0; i < ConnectedHandles.Num(); ++i)
 		{
-			if (Handles[i] == It.Value())
+			if (ConnectedHandles[i] == It.Value())
 			{
 				bStillThere = true;
 				break;
@@ -117,12 +123,12 @@ bool FJoyShockManager::Update(TArray<int32>& OutAdded, TArray<int32>& OutRemoved
 	}
 
 	// Added
-	for (int32 i = 0; i < Count; ++i)
+	for (int32 i = 0; i < ConnectedHandles.Num(); ++i)
 	{
 		bool bKnown = false;
 		for (const TPair<int32, int32>& Pair : IdToHandle)
 		{
-			if (Pair.Value == Handles[i])
+			if (Pair.Value == ConnectedHandles[i])
 			{
 				bKnown = true;
 				break;
@@ -138,12 +144,12 @@ bool FJoyShockManager::Update(TArray<int32>& OutAdded, TArray<int32>& OutRemoved
 		{
 			++NewId;
 		}
-		IdToHandle.Add(NewId, Handles[i]);
+		IdToHandle.Add(NewId, ConnectedHandles[i]);
 		OutAdded.Add(NewId);
 
 		if (CVarAutoCalibrate.GetValueOnGameThread() != 0)
 		{
-			JslSetAutomaticCalibration(Handles[i], true);
+			JslSetAutomaticCalibration(ConnectedHandles[i], true);
 		}
 	}
 	return true;
