@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
+#include <unordered_set>
 #include <atomic>
 #include "GamepadMotion.hpp"
 #include "JoyShock.inl"
@@ -18,6 +19,7 @@
 
 std::shared_timed_mutex _callbackLock;
 std::shared_timed_mutex _connectedLock;
+std::mutex _scanLock;
 void(*_pollCallback)(int, JOY_SHOCK_STATE, JOY_SHOCK_STATE, IMU_STATE, IMU_STATE, float) = nullptr;
 void(*_pollTouchCallback)(int, TOUCH_STATE, TOUCH_STATE, float) = nullptr;
 void(*_connectCallback)(int) = nullptr;
@@ -231,213 +233,221 @@ void pollIndividualLoop(JoyShock* jc)
 
 int JslConnectDevices()
 {
-	// for writing to console:
-	//freopen("CONOUT$", "w", stdout);
+	// Only one enumeration/teardown operation may run at a time. Device state
+	// getters do not take this lock, so they remain responsive during HID scans.
+	std::unique_lock<std::mutex> scanLock(_scanLock);
 
-	// most of the joycon and pro controller stuff here is thanks to mfosse's vjoy feeder
-	// Enumerate and print the HID devices on the system
-	struct hid_device_info *devs, *cur_dev;
+	std::unordered_set<std::string> activePaths;
+	std::vector<JoyShock*> pendingInitialisation;
+
+	// Reap completed workers and take a snapshot of active paths under the
+	// connection lock. Never hold this lock while asking Windows to enumerate,
+	// open, or initialise HID devices.
+	{
+		std::unique_lock<std::shared_timed_mutex> connectionLock(_connectedLock);
+		for (auto it = _joyshocks.begin(); it != _joyshocks.end();)
+		{
+			JoyShock* jc = it->second;
+			if (jc->thread_finished.load(std::memory_order_acquire))
+			{
+				if (jc->thread != nullptr)
+				{
+					if (jc->thread->joinable())
+					{
+						jc->thread->join();
+					}
+					delete jc->thread;
+					jc->thread = nullptr;
+				}
+				_byPath.erase(jc->path);
+				delete jc;
+				it = _joyshocks.erase(it);
+			}
+			else
+			{
+				if (jc->thread == nullptr && !jc->initialised)
+				{
+					pendingInitialisation.push_back(jc);
+				}
+				++it;
+			}
+		}
+
+		activePaths.reserve(_byPath.size());
+		for (const auto& entry : _byPath)
+		{
+			activePaths.insert(entry.first);
+		}
+	}
+
+	const int initResult = hid_init();
+	if (initResult != 0)
+	{
+		printf("JoyShockLibrary: hid_init failed\\n");
+		std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
+		return static_cast<int>(_joyshocks.size());
+	}
+
+	struct hid_device_info* devs = hid_enumerate(0x0, 0x0);
+	if (devs != nullptr)
+	{
+		for (struct hid_device_info* cur_dev = devs; cur_dev != nullptr; cur_dev = cur_dev->next)
+		{
+			bool isSupported = false;
+			switch (cur_dev->vendor_id)
+			{
+			case JOYCON_VENDOR:
+				isSupported = cur_dev->product_id == JOYCON_L_BT ||
+					cur_dev->product_id == JOYCON_R_BT ||
+					cur_dev->product_id == PRO_CONTROLLER ||
+					cur_dev->product_id == JOYCON_CHARGING_GRIP;
+				break;
+			case DS_VENDOR:
+				// Open only the actual gamepad top-level collection. Sony devices can expose
+				// additional HID collections (audio/vendor data) with the same VID/PID.
+				isSupported = cur_dev->usage_page == 0x01 &&
+					(cur_dev->usage == 0x05 || cur_dev->usage == 0x04) &&
+					(cur_dev->product_id == DS4_USB ||
+					cur_dev->product_id == DS4_USB_V2 ||
+					cur_dev->product_id == DS4_USB_DONGLE ||
+					cur_dev->product_id == DS4_BT ||
+					cur_dev->product_id == DS_USB ||
+					cur_dev->product_id == DS_USB_V2);
+				break;
+			case BROOK_DS4_VENDOR:
+				isSupported = cur_dev->product_id == BROOK_DS4_USB;
+				break;
+			default:
+				break;
+			}
+
+			if (!isSupported || cur_dev->path == nullptr)
+			{
+				continue;
+			}
+
+			const std::string path(cur_dev->path);
+			if (activePaths.find(path) != activePaths.end())
+			{
+				continue;
+			}
+
+			hid_device* handle = hid_open_path(cur_dev->path);
+			if (handle == nullptr)
+			{
+				continue;
+			}
+
+			JoyShock* jc = new JoyShock(cur_dev, handle, GetUniqueHandle(path), path);
+			pendingInitialisation.push_back(jc);
+			activePaths.insert(path);
+		}
+		hid_free_enumeration(devs);
+	}
+
+	// Initialisation may perform feature-report exchanges or controller-specific
+	// handshakes. Keep all of that outside _connectedLock so existing controllers
+	// continue to deliver input while another device is being discovered.
+	for (JoyShock* jc : pendingInitialisation)
+	{
+		if (!jc->initialised)
+		{
+			if (jc->controller_type == ControllerType::s_ds4)
+			{
+				if (!jc->is_usb) jc->init_ds4_bt();
+				else jc->init_ds4_usb();
+			}
+			else if (jc->controller_type == ControllerType::s_ds)
+			{
+				jc->initialised = true;
+			}
+			else if (jc->is_usb)
+			{
+				jc->init_usb();
+			}
+			else
+			{
+				jc->init_bt();
+			}
+
+			if (jc->initialised)
+			{
+				jc->last_polled = std::chrono::steady_clock::now();
+				jc->delta_time = 0.0;
+				jc->deviceNumber = 0;
+			}
+		}
+	}
 
 	std::vector<int> createdIds;
-
-	std::unique_lock<std::shared_timed_mutex> connectionLock(_connectedLock);
-
-	// Reap workers that exited after a physical disconnect. Joining and deleting
-	// here keeps object lifetime under the connection manager, never the worker.
-	for (auto it = _joyshocks.begin(); it != _joyshocks.end();)
+	int totalDevices = 0;
 	{
-		JoyShock* jc = it->second;
-		if (jc->thread_finished.load(std::memory_order_acquire))
+		std::unique_lock<std::shared_timed_mutex> connectionLock(_connectedLock);
+
+		// New objects are now fully constructed and initialised (or safely marked
+		// for a later retry). Publish them only after their HID setup is complete.
+		for (JoyShock* jc : pendingInitialisation)
 		{
-			if (jc->thread != nullptr)
+			if (_joyshocks.find(jc->intHandle) == _joyshocks.end())
 			{
-				if (jc->thread->joinable())
-				{
-					jc->thread->join();
-				}
-				delete jc->thread;
-				jc->thread = nullptr;
+				_joyshocks.emplace(jc->intHandle, jc);
+				_byPath.emplace(jc->path, jc);
+				createdIds.push_back(jc->intHandle);
 			}
-			_byPath.erase(jc->path);
-			delete jc;
-			it = _joyshocks.erase(it);
 		}
-		else
+
+		std::vector<JoyShock*> toStart;
+		for (const auto& entry : _joyshocks)
 		{
-			++it;
-		}
-	}
-
-	int res = hid_init();
-	if (res != 0)
-	{
-		printf("JoyShockLibrary: hid_init failed\n");
-		const int activeDevices = (int)_joyshocks.size();
-		connectionLock.unlock();
-		return activeDevices;
-	}
-
-	devs = hid_enumerate(0x0, 0x0);
-	if (devs == nullptr)
-	{
-		const int activeDevices = (int)_joyshocks.size();
-		connectionLock.unlock();
-		return activeDevices;
-	}
-
-	cur_dev = devs;
-	while (cur_dev) {
-		bool isSupported = false;
-		switch (cur_dev->vendor_id)
-		{
-		case JOYCON_VENDOR:
-			isSupported = cur_dev->product_id == JOYCON_L_BT ||
-				cur_dev->product_id == JOYCON_R_BT ||
-				cur_dev->product_id == PRO_CONTROLLER ||
-				cur_dev->product_id == JOYCON_CHARGING_GRIP;
-			break;
-		case DS_VENDOR:
-			// Open only the actual gamepad top-level collection. Sony devices can expose
-			// additional HID collections (audio/vendor data) with the same VID/PID.
-			// DS4's HID descriptor declares Generic Desktop / Game Pad (0x01 / 0x05).
-			isSupported = cur_dev->usage_page == 0x01 &&
-				(cur_dev->usage == 0x05 || cur_dev->usage == 0x04) &&
-				(cur_dev->product_id == DS4_USB ||
-				cur_dev->product_id == DS4_USB_V2 ||
-				cur_dev->product_id == DS4_USB_DONGLE ||
-				cur_dev->product_id == DS4_BT ||
-				cur_dev->product_id == DS_USB ||
-				cur_dev->product_id == DS_USB_V2);
-			break;
-		case BROOK_DS4_VENDOR:
-			isSupported = cur_dev->product_id == BROOK_DS4_USB;
-			break;
-		default:
-			break;
-		}
-		if (!isSupported)
-		{
-			cur_dev = cur_dev->next;
-			continue;
-		}
-		if (cur_dev->path == nullptr)
-		{
-			cur_dev = cur_dev->next;
-			continue;
-		}
-		const std::string path(cur_dev->path);
-		auto iter = _byPath.find(path);
-
-		// Periodic scans must not reopen an active HID path. Reopening it
-		// replaces the handle while the old polling thread may still use it.
-		if (iter != _byPath.end())
-		{
-			cur_dev = cur_dev->next;
-			continue;
-		}
-
-		printf("path: %s\n", cur_dev->path);
-
-		hid_device* handle = hid_open_path(cur_dev->path);
-		if (handle != nullptr)
-		{
-			printf("\topened new handle\n");
-			JoyShock* jc = new JoyShock(cur_dev, handle, GetUniqueHandle(path), path);
-			_joyshocks.emplace(jc->intHandle, jc);
-			_byPath.emplace(path, jc);
-			createdIds.push_back(jc->intHandle);
-		}
-
-		cur_dev = cur_dev->next;
-	}
-	hid_free_enumeration(devs);
-
-	// init joyshocks:
-	for (std::pair<int, JoyShock*> pair : _joyshocks)
-	{
-		JoyShock* jc = pair.second;
-		
-		if (jc->initialised)
-		{
-			continue;
-		}
-
-		if (jc->controller_type == ControllerType::s_ds4) {
-			if (!jc->is_usb) {
-				jc->init_ds4_bt();
-			}
-			else {
-				jc->init_ds4_usb();
-			}
-		} // dualsense
-		else if (jc->controller_type == ControllerType::s_ds)
-		{
-			jc->initialised = true;
-		} // charging grip
-		else if (jc->is_usb) {
-			//printf("USB\n");
-			jc->init_usb();
-		}
-		else {
-			//printf("BT\n");
-			jc->init_bt();
-		}
-		// all get time now for polling
-		jc->last_polled = std::chrono::steady_clock::now();
-		jc->delta_time = 0.0;
-
-		jc->deviceNumber = 0; // left
-	}
-
-	unsigned char buf[64];
-
-	// Configure outputs once, immediately before starting each successfully initialized device.
-	// Rewriting output reports on every two-second scan interferes with active rumble and HID polling.
-	int switchIndex = 1;
-	int dualSenseIndex = 1;
-	for (std::pair<int, JoyShock*> pair : _joyshocks)
-	{
-		JoyShock* jc = pair.second;
-		const bool bNeedsWorker = jc->thread == nullptr;
-
-		if (jc->controller_type == ControllerType::n_switch)
-		{
-			if (bNeedsWorker && jc->initialised)
+			JoyShock* jc = entry.second;
+			if (jc->thread == nullptr && jc->initialised)
 			{
-				jc->player_number = switchIndex;
-				memset(buf, 0x00, sizeof(buf));
-				buf[0] = (unsigned char)jc->player_number;
+				toStart.push_back(jc);
+			}
+		}
+		std::sort(toStart.begin(), toStart.end(),
+			[](const JoyShock* a, const JoyShock* b) { return a->intHandle < b->intHandle; });
+
+		int switchIndex = 1;
+		int dualSenseIndex = 1;
+		for (const auto& entry : _joyshocks)
+		{
+			const JoyShock* jc = entry.second;
+			if (jc->thread != nullptr && jc->controller_type == ControllerType::n_switch) ++switchIndex;
+			if (jc->thread != nullptr && jc->controller_type == ControllerType::s_ds) ++dualSenseIndex;
+		}
+
+		for (JoyShock* jc : toStart)
+		{
+			unsigned char buf[64] = {};
+
+			if (jc->controller_type == ControllerType::n_switch)
+			{
+				jc->player_number = switchIndex++;
+				buf[0] = static_cast<unsigned char>(jc->player_number);
 				jc->send_subcommand(0x01, 0x30, buf, 1);
 			}
-			++switchIndex;
-		}
-		else if (jc->controller_type == ControllerType::s_ds && bNeedsWorker && jc->initialised)
-		{
-			jc->set_ds5_rumble_light(0, 0, jc->led_r, jc->led_g, jc->led_b, dualSenseIndex);
-			++dualSenseIndex;
-		}
-		else if (jc->controller_type == ControllerType::s_ds)
-		{
-			++dualSenseIndex;
-		}
-		else if (jc->controller_type == ControllerType::s_ds4 && bNeedsWorker && jc->initialised)
-		{
-			jc->set_ds4_rumble_light(0, 0, jc->led_r, jc->led_g, jc->led_b);
-		}
+			else if (jc->controller_type == ControllerType::s_ds)
+			{
+				jc->player_number = dualSenseIndex++;
+				jc->set_ds5_rumble_light(0, 0, jc->led_r, jc->led_g, jc->led_b, jc->player_number);
+			}
+			else if (jc->controller_type == ControllerType::s_ds4)
+			{
+				jc->set_ds4_rumble_light(0, 0, jc->led_r, jc->led_g, jc->led_b);
+			}
 
-		if (bNeedsWorker && jc->initialised)
-		{
 			jc->thread = new std::thread(pollIndividualLoop, jc);
 		}
+
+		totalDevices = static_cast<int>(_joyshocks.size());
 	}
 
-	const int totalDevices = (int)_joyshocks.size();
-
-	connectionLock.unlock();
-
-	// notify that we created the new object (now that we're not in a lock that might prevent reading data)
+	// Release the scan mutex before invoking external callbacks; callbacks may
+	// legitimately request another scan or dispose the library.
+	scanLock.unlock();
 	{
-		std::shared_lock<std::shared_timed_mutex> lock(_callbackLock);
+		std::shared_lock<std::shared_timed_mutex> callbackLock(_callbackLock);
 		if (_connectCallback != nullptr)
 		{
 			for (int newConnectionHandle : createdIds)
@@ -472,6 +482,8 @@ int JslGetConnectedDeviceHandles(int* deviceHandleArray, int size)
 
 void JslDisconnectAndDisposeAll()
 {
+	std::unique_lock<std::mutex> scanLock(_scanLock);
+
 	// Stop callbacks before shutting down the polling workers.
 	JslSetCallback(nullptr);
 	JslSetTouchCallback(nullptr);
