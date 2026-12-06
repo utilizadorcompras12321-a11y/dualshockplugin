@@ -1509,7 +1509,7 @@ public:
 		if (test_buf == nullptr || read_len == 0 || read_len > 0x100 - 0x14) return false;
 		int res = 0;
 		uint8_t buf[0x100];
-		for (int attempt = 0; attempt < 125; ++attempt) {
+		for (int attempt = 0; attempt < 5; ++attempt) {
 			memset(buf, 0, sizeof(buf));
 			auto hdr = (brcm_hdr *)buf;
 			auto pkt = (brcm_cmd_01 *)(hdr + 1);
@@ -1535,7 +1535,7 @@ public:
 				return false;
 			}
 
-			res = hid_read_timeout(handle, buf, sizeof(buf), 1000);
+			res = hid_read_timeout(handle, buf, sizeof(buf), 250);
 			if (res <= 0 || res < 0x14 + read_len)
 			{
 				return false;
