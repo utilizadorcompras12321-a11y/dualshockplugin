@@ -1128,6 +1128,8 @@ int HID_API_EXPORT HID_API_CALL hid_read_timeout(hid_device *dev, unsigned char 
 				   a timeout. Retire the pending operation so the caller can retry
 				   with a fresh overlapped read instead of getting stuck forever. */
 				CancelIo(dev->device_handle);
+				/* Do not reuse the OVERLAPPED structure until cancellation completes. */
+				GetOverlappedResult(dev->device_handle, &dev->ol, &bytes_read, TRUE);
 				dev->read_pending = FALSE;
 				register_winapi_error(dev, L"hid_read_timeout/WaitForSingleObject");
 				res = FALSE;
