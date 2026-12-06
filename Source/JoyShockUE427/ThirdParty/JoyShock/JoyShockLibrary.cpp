@@ -283,25 +283,15 @@ int JslConnectDevices()
 	if (devs == nullptr)
 	{
 		const wchar_t* error = hid_error(nullptr);
-		if (error != nullptr) fwprintf(stderr, L"[JoyShock HID DIAG] hid_enumerate returned no devices: %ls\n", error);
-		else printf("[JoyShock HID DIAG] hid_enumerate returned no devices (no error text)\n");
 		const int activeDevices = (int)_joyshocks.size();
 		_connectedLock.unlock();
 		return activeDevices;
 	}
 
-	int enumeratedCount = 0;
-	int sonyInterfaceCount = 0;
-	int supportedCount = 0;
-	int openedCount = 0;
 	cur_dev = devs;
 	while (cur_dev) {
-		enumeratedCount++;
 		if (cur_dev->vendor_id == DS_VENDOR)
 		{
-			sonyInterfaceCount++;
-			printf("[JoyShock HID DIAG] Sony interface #%d VID=%04X PID=%04X usagePage=%04X usage=%04X bus=%d interface=%d path=%s\n",
-				sonyInterfaceCount, (unsigned int)cur_dev->vendor_id, (unsigned int)cur_dev->product_id,
 				(unsigned int)cur_dev->usage_page, (unsigned int)cur_dev->usage, (int)cur_dev->bus_type,
 				cur_dev->interface_number, cur_dev->path != nullptr ? cur_dev->path : "(null)");
 		}
@@ -337,9 +327,6 @@ int JslConnectDevices()
 			cur_dev = cur_dev->next;
 			continue;
 		}
-		supportedCount++;
-		printf("[JoyShock HID DIAG] Supported candidate #%d VID=%04X PID=%04X usagePage=%04X bus=%d\n",
-			supportedCount, (unsigned int)cur_dev->vendor_id, (unsigned int)cur_dev->product_id,
 			(unsigned int)cur_dev->usage_page, (int)cur_dev->bus_type);
 
 		const std::string path = std::string(cur_dev->path);
@@ -353,100 +340,21 @@ int JslConnectDevices()
 			continue;
 		}
 
-		JoyShock* currentJc = nullptr;
-		bool isSameController = false;
-		if (iter != _byPath.end())
-		{
-			currentJc = iter->second;
-			isSameController = isSwitch == (currentJc->controller_type == ControllerType::n_switch);
-		}
 		printf("path: %s\n", cur_dev->path);
 
 		hid_device* handle = hid_open_path(cur_dev->path);
 		if (handle != nullptr)
 		{
-			openedCount++;
-			printf("[JoyShock HID DIAG] Open succeeded for candidate #%d\n", supportedCount);
 			printf("\topened new handle\n");
-			if (isSameController)
-			{
-				printf("\tending old thread and joining\n");
-				// we'll get a new thread, so we need to delete the old one, but we need to actually wait for it, I think, because it'll be affected by init and all that...
-				// but we can't wait for it! That could deadlock if it happens to be about to disconnect or time out!
-				std::thread* thread = currentJc->thread;
-				currentJc->delete_on_finish = false;
-				currentJc->remove_on_finish = false;
-				currentJc->cancel_thread = true;
-				currentJc->reuse_counter++;
-
-				// finishing thread may be about to hit a lock
-				_connectedLock.unlock();
-				thread->join();
-				_connectedLock.lock();
-
-				delete thread;
-				currentJc->thread = nullptr;
-				// don't immediately cancel the next thread:
-				currentJc->cancel_thread = false;
-				currentJc->delete_on_finish = false;
-				currentJc->remove_on_finish = true;
-
-				printf("\tinitialising with new handle\n");
-				// keep calibration stuff, but reset other stuff just in case it's actually a new controller
-				currentJc->init(cur_dev, handle, GetUniqueHandle(path), path);
-				currentJc = nullptr;
-			}
-			else
-			{
-				printf("\tcreating new JoyShock\n");
-				JoyShock* jc = new JoyShock(cur_dev, handle, GetUniqueHandle(path), path);
-				_joyshocks.emplace(jc->intHandle, jc);
-				_byPath.emplace(path, jc);
-				createdIds.push_back(jc->intHandle);
-			}
-
-			if (currentJc != nullptr)
-			{
-				printf("\tdeinitialising old controller\n");
-				// it's been replaced! get rid of it
-				if (currentJc->controller_type == ControllerType::s_ds4) {
-					if (currentJc->is_usb) {
-						currentJc->deinit_ds4_usb();
-					}
-					else {
-						currentJc->deinit_ds4_bt();
-					}
-				}
-				else if (currentJc->controller_type == ControllerType::s_ds) {
-
-				}
-				else if (currentJc->is_usb) {
-					currentJc->deinit_usb();
-				}
-				printf("\tending old thread\n");
-				std::thread* thread = currentJc->thread;
-				currentJc->delete_on_finish = true;
-				currentJc->remove_on_finish = false;
-				currentJc->cancel_thread = true;
-				thread->detach();
-				delete thread;
-				currentJc->thread = nullptr;
-			}
-		}
-
-		else
-		{
-			const wchar_t* error = hid_error(nullptr);
-			printf("[JoyShock HID DIAG] Open FAILED for supported candidate #%d\n", supportedCount);
-			if (error != nullptr) fwprintf(stderr, L"[JoyShock HID DIAG] hid_open_path error: %ls\n", error);
-			else printf("[JoyShock HID DIAG] hid_open_path returned null without error text\n");
+			JoyShock* jc = new JoyShock(cur_dev, handle, GetUniqueHandle(path), path);
+			_joyshocks.emplace(jc->intHandle, jc);
+			_byPath.emplace(path, jc);
+			createdIds.push_back(jc->intHandle);
 		}
 
 		cur_dev = cur_dev->next;
 	}
 	hid_free_enumeration(devs);
-	printf("[JoyShock HID DIAG] Scan summary: enumerated=%d sonyInterfaces=%d supported=%d opened=%d active=%d\n",
-		enumeratedCount, sonyInterfaceCount, supportedCount, openedCount, (int)_joyshocks.size());
 
 	// init joyshocks:
 	for (std::pair<int, JoyShock*> pair : _joyshocks)
