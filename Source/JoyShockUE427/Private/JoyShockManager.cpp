@@ -84,13 +84,8 @@ bool FJoyShockManager::Update(TArray<int32>& OutAdded, TArray<int32>& OutRemoved
 		KickScan();
 	}
 
-	// JslConnectDevices owns the library's exclusive connection lock while scanning.
-	// Do not block Unreal's game thread waiting for that scan; sync on the next frame.
-	if (bScanInFlight)
-	{
-		return false;
-	}
-
+	// HID enumeration and device initialisation run outside the library's state lock.
+	// Keep delivering input from already-connected controllers while that work proceeds.
 	int Handles[GMaxHandles];
 	const int32 Count = FMath::Clamp<int32>(JslGetConnectedDeviceHandles(Handles, GMaxHandles), 0, GMaxHandles);
 	// The library stores devices in an unordered_map. Sort session handles so
