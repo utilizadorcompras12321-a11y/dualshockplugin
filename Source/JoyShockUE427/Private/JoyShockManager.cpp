@@ -76,6 +76,13 @@ void FJoyShockManager::Update(TArray<int32>& OutAdded, TArray<int32>& OutRemoved
 		KickScan();
 	}
 
+	// JslConnectDevices owns the library's exclusive connection lock while scanning.
+	// Do not block Unreal's game thread waiting for that scan; sync on the next frame.
+	if (bScanInFlight)
+	{
+		return;
+	}
+
 	int Handles[GMaxHandles];
 	const int32 Count = FMath::Clamp<int32>(JslGetConnectedDeviceHandles(Handles, GMaxHandles), 0, GMaxHandles);
 
