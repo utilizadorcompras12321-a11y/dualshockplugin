@@ -169,8 +169,8 @@ void pollIndividualLoop(JoyShock *jc) {
 				// accumulate gyro
 				IMU_STATE imuState = jc->get_transformed_imu_state(jc->imu_state);
 				jc->push_cumulative_gyro(imuState.gyroX, imuState.gyroY, imuState.gyroZ);
-				if (_pollCallback != nullptr || _pollTouchCallback != nullptr)
 				{
+					// Read callback pointers only while holding the callback lock.
 					std::shared_lock<std::shared_timed_mutex> lock(_callbackLock);
 					if (_pollCallback != nullptr) {
 						_pollCallback(jc->intHandle, jc->simple_state, jc->last_simple_state, imuState, jc->get_transformed_imu_state(jc->last_imu_state), jc->delta_time);
