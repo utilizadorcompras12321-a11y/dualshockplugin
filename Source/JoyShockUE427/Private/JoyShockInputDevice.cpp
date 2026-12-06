@@ -208,9 +208,10 @@ void FJoyShockInputDevice::ApplyRumble(int32 ControllerId, const FPadState& Pad)
 	{
 		return;
 	}
-	// XInput convention: left motor = big, right motor = small.
-	const float Big = FMath::Max(Pad.Rumble[0], Pad.Rumble[1]);
-	const float Small = FMath::Max(Pad.Rumble[2], Pad.Rumble[3]);
+	// Unreal's standard gamepad channels map the low-frequency motor to LEFT_LARGE
+	// and the high-frequency motor to RIGHT_SMALL (the XInput two-motor layout).
+	const float Big = Pad.Rumble[0];
+	const float Small = Pad.Rumble[3];
 	JslSetRumble(Handle, FMath::Clamp(FMath::RoundToInt(Small * 255.f), 0, 255), FMath::Clamp(FMath::RoundToInt(Big * 255.f), 0, 255));
 }
 
