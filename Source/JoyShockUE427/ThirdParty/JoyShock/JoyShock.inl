@@ -319,9 +319,14 @@ public:
 
 		if (this->controller_type == ControllerType::s_ds4) {
 			unsigned char buf[64];
-			memset(buf, 0, 64);
+			memset(buf, 0, sizeof(buf));
 
-			enable_gyro_ds4_bt(buf, 64);
+			// Feature report 0x05 is the DS4 Bluetooth calibration request.
+			// Do not send it to USB interfaces.
+			if (!this->is_usb)
+			{
+				enable_gyro_ds4_bt(buf, sizeof(buf));
+			}
 
 			// HIDAPI knows whether this path is USB or Bluetooth on Windows.
 			// Keep report sniffing only as a fallback for unknown transports.
