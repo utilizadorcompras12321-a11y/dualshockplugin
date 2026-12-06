@@ -713,14 +713,15 @@ public:
 
 		// Internal scaling and unit conversions as per https://github.com/dekuNukem/Nintendo_Switch_Reverse_Engineering/blob/master/imu_sensor_notes.md
 		// Use SPI calibration and convert them to Gs
-		acc_cal_coeff[0] = (float)(1.0 / (float)(16384 - uint16_to_int16(sensor_cal[0][0]))) * 4.0f;
-		acc_cal_coeff[1] = (float)(1.0 / (float)(16384 - uint16_to_int16(sensor_cal[0][1]))) * 4.0f;
-		acc_cal_coeff[2] = (float)(1.0 / (float)(16384 - uint16_to_int16(sensor_cal[0][2]))) * 4.0f;
-
-		// Use SPI calibration and convert them to degrees per second
-		gyro_cal_coeff[0] = (float)(936.0 / (float)(13371 - uint16_to_int16(sensor_cal[1][0])));
-		gyro_cal_coeff[1] = (float)(936.0 / (float)(13371 - uint16_to_int16(sensor_cal[1][1])));
-		gyro_cal_coeff[2] = (float)(936.0 / (float)(13371 - uint16_to_int16(sensor_cal[1][2])));
+		for (int Axis = 0; Axis < 3; ++Axis)
+		{
+			const float AccelDenominator = 16384.0f - (float)uint16_to_int16(sensor_cal[0][Axis]);
+			const float GyroDenominator = 13371.0f - (float)uint16_to_int16(sensor_cal[1][Axis]);
+			acc_cal_coeff[Axis] = (AccelDenominator > 1.0f || AccelDenominator < -1.0f)
+				? 4.0f / AccelDenominator : 4.0f / 16384.0f;
+			gyro_cal_coeff[Axis] = (GyroDenominator > 1.0f || GyroDenominator < -1.0f)
+				? 936.0f / GyroDenominator : 936.0f / 13371.0f;
+		}
 
 		// Device colours
 		body_colour =
