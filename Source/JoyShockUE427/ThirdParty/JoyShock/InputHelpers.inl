@@ -9,12 +9,28 @@ bool handle_input(JoyShock *jc, uint8_t *packet, int len, bool &hasIMU) {
 	// Validate the report type and its minimum size before changing the previous state.
 	if (jc->controller_type == ControllerType::s_ds4)
 	{
+		// HIDAPI's Windows backend may report an unknown bus. Determine the
+		// transport from the actual DS4 input report instead of guessing USB.
+		if (!jc->transport_known)
+		{
+			if (packet[0] == 0x01) jc->is_usb = true;
+			else if (packet[0] == 0x11) jc->is_usb = false;
+			else return false;
+			jc->transport_known = true;
+		}
 		const uint8_t ExpectedReport = jc->is_usb ? 0x01 : 0x11;
 		if (packet[0] != ExpectedReport || len < 45) return false;
 		if (jc->is_dongle && jc->is_usb && (packet[31] & 0x04) != 0) return false; // dongle: no controller connected
 	}
 	else if (jc->controller_type == ControllerType::s_ds)
 	{
+		if (!jc->transport_known)
+		{
+			if (packet[0] == 0x01) jc->is_usb = true;
+			else if (packet[0] == 0x31) jc->is_usb = false;
+			else return false;
+			jc->transport_known = true;
+		}
 		const uint8_t ExpectedReport = jc->is_usb ? 0x01 : 0x31;
 		if (packet[0] != ExpectedReport || len < 45) return false;
 	}
