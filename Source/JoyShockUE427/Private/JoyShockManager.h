@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "HAL/ThreadSafeBool.h"
+#include <atomic>
 
 /**
  * Owns the connection to JoyShockLibrary: periodic background device scans, and the mapping between
@@ -28,6 +29,6 @@ private:
 
 	TMap<int32, int32> IdToHandle; // Unreal ControllerId -> JoyShockLibrary handle
 	FThreadSafeBool bScanInFlight;
-	double NextScanTime = 0.0;
+	std::atomic<double> NextScanTime{ 0.0 };
 	bool bStarted = false;
 };
