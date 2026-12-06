@@ -281,8 +281,9 @@ int JslConnectDevices()
 	if (res != 0)
 	{
 		printf("JoyShockLibrary: hid_init failed\n");
+		const int activeDevices = (int)_joyshocks.size();
 		connectionLock.unlock();
-		return (int)_joyshocks.size();
+		return activeDevices;
 	}
 
 	devs = hid_enumerate(0x0, 0x0);
