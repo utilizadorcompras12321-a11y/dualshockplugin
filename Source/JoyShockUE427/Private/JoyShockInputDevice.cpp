@@ -226,7 +226,12 @@ void FJoyShockInputDevice::SetChannelValue(int32 ControllerId, FForceFeedbackCha
 	if (Index >= 0 && Pad->Rumble[Index] != Value)
 	{
 		Pad->Rumble[Index] = Value;
-		ApplyRumble(ControllerId, *Pad);
+		// The DS4 exposes the same two motors as XInput: LEFT_LARGE and RIGHT_SMALL.
+		// Updating the two unsupported channels must not generate redundant HID writes.
+		if (Index == 0 || Index == 3)
+		{
+			ApplyRumble(ControllerId, *Pad);
+		}
 	}
 }
 
@@ -237,9 +242,13 @@ void FJoyShockInputDevice::SetChannelValues(int32 ControllerId, const FForceFeed
 	{
 		return;
 	}
+	const bool bMotorsChanged = Pad->Rumble[0] != Values.LeftLarge || Pad->Rumble[3] != Values.RightSmall;
 	Pad->Rumble[0] = Values.LeftLarge;
 	Pad->Rumble[1] = Values.LeftSmall;
 	Pad->Rumble[2] = Values.RightLarge;
 	Pad->Rumble[3] = Values.RightSmall;
-	ApplyRumble(ControllerId, *Pad);
+	if (bMotorsChanged)
+	{
+		ApplyRumble(ControllerId, *Pad);
+	}
 }
