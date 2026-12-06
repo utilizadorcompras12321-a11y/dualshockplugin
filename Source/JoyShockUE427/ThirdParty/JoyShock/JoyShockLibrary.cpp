@@ -117,6 +117,7 @@ void pollIndividualLoop(JoyShock* jc)
 
 			if (jc->controller_type == ControllerType::n_switch)
 			{
+				std::lock_guard<std::mutex> ioLock(jc->modifying_lock);
 				if (jc->is_usb)
 				{
 					if (jc->init_usb())
@@ -189,7 +190,10 @@ void pollIndividualLoop(JoyShock* jc)
 			if (numNoIMU >= noIMULimit)
 			{
 				memset(buf, 0, sizeof(buf));
-				jc->enable_IMU(buf, sizeof(buf));
+				{
+					std::lock_guard<std::mutex> ioLock(jc->modifying_lock);
+					jc->enable_IMU(buf, sizeof(buf));
+				}
 				numNoIMU = 0;
 			}
 		}
@@ -203,7 +207,10 @@ void pollIndividualLoop(JoyShock* jc)
 			wakeupTimer += deltaTime;
 			if (wakeupTimer > 30.0f)
 			{
-				jc->init_ds4_bt();
+				{
+					std::lock_guard<std::mutex> ioLock(jc->modifying_lock);
+					jc->init_ds4_bt();
+				}
 				wakeupTimer = 0.0f;
 			}
 		}
