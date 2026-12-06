@@ -855,13 +855,10 @@ float JslGetStickStep(int deviceId)
 			return 1.0f / 128.0;
 		}
 		else {
-			if (jc->left_right == 2) // right joycon has no calibration for left stick
-			{
-				return 1.0f / (jc->stick_cal_x_r[2] - jc->stick_cal_x_r[1]);
-			}
-			else {
-				return 1.0f / (jc->stick_cal_x_l[2] - jc->stick_cal_x_l[1]);
-			}
+			const uint16_t* Calibration = jc->left_right == 2 ? jc->stick_cal_x_r : jc->stick_cal_x_l;
+			const uint16_t Range = Calibration[2] > Calibration[1]
+				? (uint16_t)(Calibration[2] - Calibration[1]) : 0;
+			return Range > 0 ? 1.0f / (float)Range : 1.0f / 2048.0f;
 		}
 	}
 	return 0.0f;
