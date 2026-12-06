@@ -119,6 +119,7 @@ public:
 
 	ControllerType controller_type = ControllerType::n_switch;
 	bool is_usb = false;
+	bool transport_known = false;
 	bool is_dongle = false;
 
 	unsigned char small_rumble = 0;
@@ -292,6 +293,8 @@ public:
 			this->controller_type = ControllerType::s_ds4;
 			// DS4 USB and Bluetooth use the same Sony VID/PID on normal
 			// hardware. Detect the transport from HIDAPI, not the product ID.
+			this->transport_known = dev->bus_type == HID_API_BUS_USB || dev->bus_type == HID_API_BUS_BLUETOOTH;
+			this->transport_known = dev->bus_type == HID_API_BUS_USB || dev->bus_type == HID_API_BUS_BLUETOOTH;
 			this->is_usb = dev->bus_type != HID_API_BUS_BLUETOOTH;
 		}
 		
@@ -328,14 +331,9 @@ public:
 				enable_gyro_ds4_bt(buf, sizeof(buf));
 			}
 
-			// HIDAPI knows whether this path is USB or Bluetooth on Windows.
-			// Keep report sniffing only as a fallback for unknown transports.
-			if (dev->bus_type == HID_API_BUS_UNKNOWN) {
-				hid_read_timeout(handle, buf, 64, 100);
-				if (buf[0] == 0x11) {
-					this->is_usb = false;
-				}
-			}
+			// If HIDAPI cannot identify the bus, transport is detected from the
+			// first input report in handle_input(). Do not consume a report here
+			// or assume USB after an arbitrary 100 ms timeout.
 		}
 		else if (this->controller_type == ControllerType::s_ds) {
 			unsigned char buf[64];
@@ -344,11 +342,7 @@ public:
 			// We can reuse the same command on the DS5 to enable Full Mode.
 			enable_gyro_ds4_bt(buf, sizeof(buf));
 
-			// Use HIDAPI's transport metadata; only sniff a report on unknown backends.
-			if (dev->bus_type == HID_API_BUS_UNKNOWN) {
-				hid_read_timeout(handle, buf, sizeof(buf), 100);
-				if (buf[0] == 0x31) this->is_usb = false;
-			}
+			// Unknown transports are detected from the first input report.
 		}
 	}
 
