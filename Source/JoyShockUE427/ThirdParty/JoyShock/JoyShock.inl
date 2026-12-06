@@ -1470,26 +1470,38 @@ public:
 	)
 	{
 
-		float x_f, y_f;
+		float x_f = 0.0f;
+		float y_f = 0.0f;
 
-		// convert to float based on calibration and valid ranges per +/-axis
-		x = clamp(x, x_calc[0], x_calc[2]);
-		y = clamp(y, y_calc[0], y_calc[2]);
-		if (x >= x_calc[1]) {
-			x_f = (float)(x - x_calc[1]) / (float)(x_calc[2] - x_calc[1]);
+		// Calibration data can be unavailable when a Switch controller fails to
+		// answer its SPI queries. Use a safe 12-bit centre fallback instead of
+		// dividing by zero in that case.
+		if (x_calc[0] < x_calc[1] && x_calc[1] < x_calc[2])
+		{
+			x = clamp(x, x_calc[0], x_calc[2]);
+			x_f = x >= x_calc[1]
+				? (float)(x - x_calc[1]) / (float)(x_calc[2] - x_calc[1])
+				: (float)(x - x_calc[1]) / (float)(x_calc[1] - x_calc[0]);
 		}
-		else {
-			x_f = -((float)(x - x_calc[1]) / (float)(x_calc[0] - x_calc[1]));
-		}
-		if (y >= y_calc[1]) {
-			y_f = (float)(y - y_calc[1]) / (float)(y_calc[2] - y_calc[1]);
-		}
-		else {
-			y_f = -((float)(y - y_calc[1]) / (float)(y_calc[0] - y_calc[1]));
+		else
+		{
+			x_f = ((float)x - 2048.0f) / 2048.0f;
 		}
 
-		pOutX = x_f;
-		pOutY = y_f;
+		if (y_calc[0] < y_calc[1] && y_calc[1] < y_calc[2])
+		{
+			y = clamp(y, y_calc[0], y_calc[2]);
+			y_f = y >= y_calc[1]
+				? (float)(y - y_calc[1]) / (float)(y_calc[2] - y_calc[1])
+				: (float)(y - y_calc[1]) / (float)(y_calc[1] - y_calc[0]);
+		}
+		else
+		{
+			y_f = ((float)y - 2048.0f) / 2048.0f;
+		}
+
+		pOutX = (std::max)(-1.0f, (std::min)(1.0f, x_f));
+		pOutY = (std::max)(-1.0f, (std::min)(1.0f, y_f));
 	}
 
 	// SPI (@CTCaer):
