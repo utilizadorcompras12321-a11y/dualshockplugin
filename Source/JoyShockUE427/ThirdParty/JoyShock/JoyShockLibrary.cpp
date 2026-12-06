@@ -786,6 +786,7 @@ int JslGetTouchId(int deviceId, bool secondTouch)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		if (!secondTouch) {
 			return jc->touch_state.t0Id;
 		}
@@ -800,6 +801,7 @@ bool JslGetTouchDown(int deviceId, bool secondTouch)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		if (!secondTouch) {
 			return jc->touch_state.t0Down;
 		}
@@ -815,6 +817,7 @@ float JslGetTouchX(int deviceId, bool secondTouch)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		if (!secondTouch) {
 			return jc->touch_state.t0X;
 		}
@@ -829,6 +832,7 @@ float JslGetTouchY(int deviceId, bool secondTouch)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		if (!secondTouch) {
 			return jc->touch_state.t0Y;
 		}
@@ -883,6 +887,7 @@ float JslGetTimeSinceLastUpdate(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		auto time_now = std::chrono::steady_clock::now();
 		return (float)(std::chrono::duration_cast<std::chrono::microseconds>(time_now - jc->last_polled).count() / 1000000.0);
 	}
