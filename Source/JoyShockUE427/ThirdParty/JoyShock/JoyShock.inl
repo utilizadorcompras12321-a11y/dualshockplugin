@@ -1504,6 +1504,7 @@ public:
 
 	// SPI (@CTCaer):
 	bool get_spi_data(uint32_t offset, const uint8_t read_len, uint8_t *test_buf) {
+		if (test_buf == nullptr || read_len == 0 || read_len > 0x100 - 0x14) return false;
 		int res = 0;
 		uint8_t buf[0x100];
 		for (int attempt = 0; attempt < 125; ++attempt) {
@@ -1553,6 +1554,7 @@ public:
 	}
 
 	int write_spi_data(uint32_t offset, const uint8_t write_len, uint8_t* test_buf) {
+		if (test_buf == nullptr || write_len == 0 || write_len > 0x100 - 0x10) return 1;
 		int res = 0;
 		uint8_t buf[0x100];
 		for (int attempt = 0; attempt < 125; ++attempt) {
