@@ -570,6 +570,7 @@ void JslDisconnectAndDisposeAll()
 			delete jc;
 		}
 		_joyshocks.clear();
+		_byPath.clear();
 	}
 
 	// Finalize HIDAPI only after every worker has stopped and every handle is closed.
