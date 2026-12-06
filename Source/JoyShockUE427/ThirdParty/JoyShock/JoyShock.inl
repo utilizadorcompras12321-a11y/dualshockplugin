@@ -869,7 +869,9 @@ public:
 		// wait for up to 5 messages for a USB acknowledgement
 		for (int idx = 0; idx < 5; idx++)
 		{
-			if (hid_read_timeout(this->handle, buf, 0x40, 200) && buf[0] == 0x81)
+			memset(buf, 0, sizeof(buf));
+			const int readResult = hid_read_timeout(this->handle, buf, 0x40, 200);
+			if (readResult > 0 && buf[0] == 0x81)
 			{
 				//printf("%02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n",
 				//	buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7], buf[8], buf[9], buf[10]);
