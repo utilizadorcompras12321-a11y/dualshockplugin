@@ -54,7 +54,7 @@ public:
 	int intHandle = 0;
 	std::string path;
 
-	wchar_t *serial;
+	wchar_t *serial = nullptr;
 
 	std::string name;
 
@@ -357,7 +357,7 @@ public:
 			handle = nullptr;
 		}
 		if (serial != nullptr) {
-			free(serial);
+			std::free(serial);
 			serial = nullptr;
 		}
 	}
