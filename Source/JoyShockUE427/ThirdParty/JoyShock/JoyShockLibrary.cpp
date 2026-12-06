@@ -285,8 +285,9 @@ int JslConnectDevices()
 		const wchar_t* error = hid_error(nullptr);
 		if (error != nullptr) fwprintf(stderr, L"[JoyShock HID DIAG] hid_enumerate returned no devices: %ls\n", error);
 		else printf("[JoyShock HID DIAG] hid_enumerate returned no devices (no error text)\n");
+		const int activeDevices = (int)_joyshocks.size();
 		_connectedLock.unlock();
-		return 0;
+		return activeDevices;
 	}
 
 	int enumeratedCount = 0;
@@ -316,14 +317,14 @@ int JslConnectDevices()
 			isSwitch = true;
 			break;
 		case DS_VENDOR:
-			// Ignore Sony vendor-defined HID collections; use the standard gamepad interface.
-			isSupported = cur_dev->usage_page < 0xFF00 &&
-				(cur_dev->product_id == DS4_USB ||
+			// Sony DS4/DS5 reports use vendor-defined HID usage pages (commonly 0xFF00).
+			// Do not filter by usage_page: doing so hides valid USB and Bluetooth controllers.
+			isSupported = cur_dev->product_id == DS4_USB ||
 				cur_dev->product_id == DS4_USB_V2 ||
 				cur_dev->product_id == DS4_USB_DONGLE ||
 				cur_dev->product_id == DS4_BT ||
 				cur_dev->product_id == DS_USB ||
-				cur_dev->product_id == DS_USB_V2);
+				cur_dev->product_id == DS_USB_V2;
 			break;
 		case BROOK_DS4_VENDOR:
 			isSupported = cur_dev->product_id == BROOK_DS4_USB;
