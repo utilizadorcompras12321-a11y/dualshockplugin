@@ -10,7 +10,7 @@ bool handle_input(JoyShock *jc, uint8_t *packet, int len, bool &hasIMU) {
 	// Reject truncated HID reports before any fixed-offset field access.
 	if (jc->controller_type == ControllerType::s_ds4 || jc->controller_type == ControllerType::s_ds)
 	{
-		const int RequiredLength = (!jc->is_usb && jc->controller_type == ControllerType::s_ds4) ? 45 : 45;
+		const int RequiredLength = 45;
 		if (len < RequiredLength) return false;
 	}
 	else if ((packet[0] == 0x21 || packet[0] == 0x30 || packet[0] == 0x31) && len < 49)
