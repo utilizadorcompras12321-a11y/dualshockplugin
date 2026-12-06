@@ -212,9 +212,6 @@ void pollIndividualLoop(JoyShock* jc)
 	const int intHandle = jc->intHandle;
 	if (bDisconnected)
 	{
-		jc->disconnected.store(true, std::memory_order_release);
-		jc->disconnect_timed_out.store(bTimedOut, std::memory_order_release);
-
 		std::shared_lock<std::shared_timed_mutex> callbackLock(_callbackLock);
 		try
 		{
