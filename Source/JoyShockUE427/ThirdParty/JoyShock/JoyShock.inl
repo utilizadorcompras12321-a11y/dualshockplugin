@@ -476,16 +476,13 @@ public:
 	bool hid_exchange(hid_device *handle, unsigned char *buf, int len) {
 		if (!handle) return false;
 
-		int res;
-
-		res = hid_write(handle, buf, len);
-
-		res = hid_read_timeout(handle, buf, 0x40, 1000);
-		if (res == 0)
+		if (len <= 0 || hid_write(handle, buf, (size_t)len) <= 0)
 		{
 			return false;
 		}
-		return true;
+
+		const int res = hid_read_timeout(handle, buf, 0x40, 1000);
+		return res > 0;
 	}
 
 
