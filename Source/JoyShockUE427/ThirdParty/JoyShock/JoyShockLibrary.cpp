@@ -455,44 +455,67 @@ int JslGetConnectedDeviceHandles(int* deviceHandleArray, int size)
 
 void JslDisconnectAndDisposeAll()
 {
-	// no more callback
+	// Stop callbacks before shutting down the polling workers.
 	JslSetCallback(nullptr);
 	JslSetTouchCallback(nullptr);
+	JslSetConnectCallback(nullptr);
+	JslSetDisconnectCallback(nullptr);
 
-	_connectedLock.lock();
-
-	for (std::pair<int, JoyShock*> pair : _joyshocks)
+	std::vector<JoyShock*> devices;
 	{
-		JoyShock* jc = pair.second;
-		if (jc->controller_type == ControllerType::s_ds4) {
-			if (jc->is_usb) {
-				jc->deinit_ds4_usb();
-			}
-			else {
-				jc->deinit_ds4_bt();
-			}
+		std::unique_lock<std::shared_timed_mutex> lock(_connectedLock);
+		devices.reserve(_joyshocks.size());
+		for (const auto& pair : _joyshocks)
+		{
+			JoyShock* jc = pair.second;
+			// The worker must not erase or delete its owner during controlled shutdown.
+			jc->delete_on_finish = false;
+			jc->remove_on_finish = false;
+			jc->cancel_thread = true;
+			devices.push_back(jc);
 		}
-		else if (jc->controller_type == ControllerType::s_ds) {
-
-		} // TODO: Charging grip? bluetooth?
-		else if (jc->is_usb) {
-			jc->deinit_usb();
-		}
-		// cleanup
-		std::thread* thread = jc->thread;
-		jc->delete_on_finish = true;
-		jc->remove_on_finish = false;
-		jc->cancel_thread = true;
-		thread->detach();
-		delete thread;
 	}
-	_joyshocks.clear();
-	_byPath.clear();
 
-	_connectedLock.unlock();
+	// Join before deinitialising/closing HID handles or deleting JoyShock objects.
+	// hid_read_timeout uses a finite timeout, so workers can observe cancellation.
+	for (JoyShock* jc : devices)
+	{
+		if (jc->thread != nullptr)
+		{
+			if (jc->thread->joinable())
+			{
+				jc->thread->join();
+			}
+			delete jc->thread;
+			jc->thread = nullptr;
+		}
+	}
 
-	// Finalize the hidapi library
-	int res = hid_exit();
+	{
+		std::unique_lock<std::shared_timed_mutex> lock(_connectedLock);
+		for (JoyShock* jc : devices)
+		{
+			if (jc->controller_type == ControllerType::s_ds4)
+			{
+				if (jc->is_usb) jc->deinit_ds4_usb();
+				else jc->deinit_ds4_bt();
+			}
+			else if (jc->controller_type == ControllerType::s_ds)
+			{
+				// DualSense currently has no separate deinitialisation command.
+			}
+			else if (jc->is_usb)
+			{
+				jc->deinit_usb();
+			}
+			delete jc;
+		}
+		_joyshocks.clear();
+		_byPath.clear();
+	}
+
+	// Finalize HIDAPI only after every worker has stopped and every handle is closed.
+	hid_exit();
 }
 
 bool JslStillConnected(int deviceId)
