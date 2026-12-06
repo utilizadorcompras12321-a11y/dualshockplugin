@@ -1173,6 +1173,7 @@ inline void GamepadMotion::GetPlayerSpaceGyro(float& x, float& y, const float ya
 
 inline void GamepadMotion::CalculatePlayerSpaceGyro(float& x, float& y, const float gyroX, const float gyroY, const float gyroZ, const float gravX, const float gravY, const float gravZ, const float yawRelaxFactor)
 {
+	(void)gravX; // retained for API compatibility; player-space yaw uses the Y/Z gravity plane
 	// take gravity into account without taking on any error from gravity. Explained in depth at http://gyrowiki.jibbsmart.com/blog:player-space-gyro-and-alternatives-explained#toc7
 	const float worldYaw = -(gravY * gyroY + gravZ * gyroZ);
 	const float worldYawSign = worldYaw < 0.f ? -1.f : 1.f;
