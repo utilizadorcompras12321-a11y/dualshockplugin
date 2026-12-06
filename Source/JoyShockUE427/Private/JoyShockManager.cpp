@@ -32,7 +32,7 @@ void FJoyShockManager::Shutdown()
 	}
 	bStarted = false;
 
-	// The scan captures this manager and owns the JoyShockLibrary connection lock.
+	// The scan captures this manager and may be enumerating/opening HID devices.
 	// Wait for it to finish before disposing the library or destroying this manager.
 	while (bScanInFlight)
 	{
