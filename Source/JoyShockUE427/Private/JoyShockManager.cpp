@@ -20,6 +20,7 @@ static const int32 GMaxHandles = 16;
 void FJoyShockManager::Startup()
 {
 	bStarted = true;
+	bScanInFlight = false;
 	NextScanTime.store(0.0, std::memory_order_relaxed); // scan on the first Update
 }
 
