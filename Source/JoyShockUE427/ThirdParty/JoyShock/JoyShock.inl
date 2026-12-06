@@ -9,6 +9,7 @@
 #include <atomic>
 #include "tools.inl"
 #include <cstring>
+#include <cstdlib>
 
 #ifdef __GNUC__
 #define _wcsdup wcsdup
@@ -304,7 +305,7 @@ public:
 			this->is_usb = true; // for now, only usb
 		}
 
-		this->serial = _wcsdup(dev->serial_number);
+		this->serial = dev->serial_number != nullptr ? _wcsdup(dev->serial_number) : nullptr;
 		this->intHandle = uniqueHandle;
 
 		//printf("Found device %c: %ls %s\n", L_OR_R(this->left_right), this->serial, dev->path);
@@ -353,6 +354,11 @@ public:
 	~JoyShock() {
 		if (handle != nullptr) {
 			hid_close(handle);
+			handle = nullptr;
+		}
+		if (serial != nullptr) {
+			free(serial);
+			serial = nullptr;
 		}
 	}
 
