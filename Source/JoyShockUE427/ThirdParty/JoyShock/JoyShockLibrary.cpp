@@ -304,14 +304,17 @@ int JslConnectDevices()
 				cur_dev->product_id == JOYCON_CHARGING_GRIP;
 			break;
 		case DS_VENDOR:
-			// Sony DS4/DS5 reports use vendor-defined HID usage pages (commonly 0xFF00).
-			// Do not filter by usage_page: doing so hides valid USB and Bluetooth controllers.
-			isSupported = cur_dev->product_id == DS4_USB ||
+			// Open only the actual gamepad top-level collection. Sony devices can expose
+			// additional HID collections (audio/vendor data) with the same VID/PID.
+			// DS4's HID descriptor declares Generic Desktop / Game Pad (0x01 / 0x05).
+			isSupported = cur_dev->usage_page == 0x01 &&
+				(cur_dev->usage == 0x05 || cur_dev->usage == 0x04) &&
+				(cur_dev->product_id == DS4_USB ||
 				cur_dev->product_id == DS4_USB_V2 ||
 				cur_dev->product_id == DS4_USB_DONGLE ||
 				cur_dev->product_id == DS4_BT ||
 				cur_dev->product_id == DS_USB ||
-				cur_dev->product_id == DS_USB_V2;
+				cur_dev->product_id == DS_USB_V2);
 			break;
 		case BROOK_DS4_VENDOR:
 			isSupported = cur_dev->product_id == BROOK_DS4_USB;
@@ -324,7 +327,12 @@ int JslConnectDevices()
 			cur_dev = cur_dev->next;
 			continue;
 		}
-		const std::string path = std::string(cur_dev->path);
+		if (cur_dev->path == nullptr)
+		{
+			cur_dev = cur_dev->next;
+			continue;
+		}
+		const std::string path(cur_dev->path);
 		auto iter = _byPath.find(path);
 
 		// Periodic scans must not reopen an active HID path. Reopening it
