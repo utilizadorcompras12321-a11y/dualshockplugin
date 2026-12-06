@@ -137,8 +137,6 @@ bool handle_input(JoyShock *jc, uint8_t *packet, int len, bool &hasIMU) {
 			jc->simple_state.buttons |= ((int)(packet[indexOffset+5] >> 5) & 1) << JSOFFSET_S;
 			jc->simple_state.buttons |= ((int)(packet[indexOffset+5] >> 6) & 1) << JSOFFSET_E;
 			jc->simple_state.buttons |= ((int)(packet[indexOffset+5] >> 7) & 1) << JSOFFSET_N;
-			jc->simple_state.buttons |= ((int)(packet[indexOffset+5] >> 5) << JSOFFSET_S) & JSMASK_S;
-			jc->simple_state.buttons |= ((int)(packet[indexOffset+5] >> 6) << JSOFFSET_E) & JSMASK_E;
 			jc->simple_state.buttons |= ((int)(packet[indexOffset+6] >> 6) << JSOFFSET_LCLICK) & JSMASK_LCLICK;
 			jc->simple_state.buttons |= ((int)(packet[indexOffset+6] >> 7) << JSOFFSET_RCLICK) & JSMASK_RCLICK;
 			jc->simple_state.buttons |= ((int)(packet[indexOffset+6] >> 5) << JSOFFSET_OPTIONS) & JSMASK_OPTIONS;
