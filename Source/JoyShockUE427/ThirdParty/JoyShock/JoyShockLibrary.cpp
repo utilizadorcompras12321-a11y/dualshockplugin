@@ -24,23 +24,15 @@ void(*_connectCallback)(int) = nullptr;
 void(*_disconnectCallback)(int, bool) = nullptr;
 std::unordered_map<int, JoyShock*> _joyshocks;
 std::unordered_map<std::string, JoyShock*> _byPath;
-std::mutex _pathHandleLock;
-std::unordered_map<std::string, int> _pathHandle;
 // https://stackoverflow.com/questions/41206861/atomic-increment-and-return-counter
 static std::atomic<int> _joyshockHandleCounter;
 
-static int GetUniqueHandle(const std::string& path)
+// Handles identify a connection session, not a physical path. A controller that
+// disconnects and reconnects on the same HID path must receive a fresh handle so
+// the Unreal input manager can observe the removal and subsequent addition.
+static int GetUniqueHandle(const std::string& /*path*/)
 {
-	std::lock_guard<std::mutex> lock(_pathHandleLock);
-	auto iter = _pathHandle.find(path);
-	if (iter != _pathHandle.end())
-	{
-		return iter->second;
-	}
-
-	const int handle = _joyshockHandleCounter++;
-	_pathHandle.emplace(path, handle);
-	return handle;
+	return _joyshockHandleCounter.fetch_add(1, std::memory_order_relaxed);
 }
 
 // https://stackoverflow.com/questions/25144887/map-unordered-map-prefer-find-and-then-at-or-try-at-catch-out-of-range
@@ -90,8 +82,6 @@ void pollIndividualLoop(JoyShock* jc)
 		noIMULimit = 67;
 		break;
 	}
-
-	float wakeupTimer = 0.0f;
 
 	while (!jc->cancel_thread.load(std::memory_order_acquire))
 	{
@@ -215,18 +205,6 @@ void pollIndividualLoop(JoyShock* jc)
 			numNoIMU = 0;
 		}
 
-		if (jc->controller_type == ControllerType::s_ds4 && !jc->is_usb)
-		{
-			wakeupTimer += deltaTime;
-			if (wakeupTimer > 30.0f)
-			{
-				{
-					std::lock_guard<std::mutex> ioLock(jc->modifying_lock);
-					jc->init_ds4_bt();
-				}
-				wakeupTimer = 0.0f;
-			}
-		}
 	}
 
 	const int intHandle = jc->intHandle;
@@ -548,7 +526,6 @@ void JslDisconnectAndDisposeAll()
 			delete jc;
 		}
 		_joyshocks.clear();
-		_byPath.clear();
 	}
 
 	// Finalize HIDAPI only after every worker has stopped and every handle is closed.
