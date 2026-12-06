@@ -13,10 +13,24 @@ bool handle_input(JoyShock *jc, uint8_t *packet, int len, bool &hasIMU) {
 		// transport from the actual DS4 input report instead of guessing USB.
 		if (!jc->transport_known)
 		{
-			if (packet[0] == 0x01) jc->is_usb = true;
-			else if (packet[0] == 0x11) jc->is_usb = false;
-			else return false;
-			jc->transport_known = true;
+			// A DS4 connected over Bluetooth initially sends a short 0x01
+			// report (10 bytes) until the host requests its Bluetooth feature
+			// report. That packet is NOT evidence that the device is USB.
+			// Only full-size reports identify the transport unambiguously.
+			if (packet[0] == 0x01 && len >= 45)
+			{
+				jc->is_usb = true;
+				jc->transport_known = true;
+			}
+			else if (packet[0] == 0x11 && len >= 45)
+			{
+				jc->is_usb = false;
+				jc->transport_known = true;
+			}
+			else
+			{
+				return false;
+			}
 		}
 		const uint8_t ExpectedReport = jc->is_usb ? 0x01 : 0x11;
 		if (packet[0] != ExpectedReport || len < 45) return false;
