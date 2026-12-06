@@ -442,13 +442,15 @@ public:
 	IMU_STATE get_transformed_imu_state(IMU_STATE& imu_state)
 	{
 		float gyroX, gyroY, gyroZ, gravX, gravY, gravZ;
+		int currentGyroSpace = 0;
 		modifying_lock.lock();
 		motion.GetGravity(gravX, gravY, gravZ);
 		gyroX = imu_state.gyroX;
 		gyroY = imu_state.gyroY;
 		gyroZ = imu_state.gyroZ;
+		currentGyroSpace = gyroSpace;
 		modifying_lock.unlock();
-		switch (gyroSpace)
+		switch (currentGyroSpace)
 		{
 		default:
 		case 0:
