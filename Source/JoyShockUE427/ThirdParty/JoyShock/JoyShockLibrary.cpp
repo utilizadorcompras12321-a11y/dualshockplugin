@@ -605,25 +605,21 @@ TOUCH_STATE JslGetTouchState(int deviceId, bool previous)
 	return {};
 }
 
-bool JslGetTouchpadDimension(int deviceId, int &sizeX, int &sizeY)
+bool JslGetTouchpadDimension(int deviceId, int& sizeX, int& sizeY)
 {
+	sizeX = 0;
+	sizeY = 0;
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
-	// I am assuming a single touchpad (or all touchpads are the same dimension)?
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
-	if (jc != nullptr)
+	if (jc == nullptr)
 	{
-		switch (jc->controller_type)
-		{
-		case ControllerType::s_ds4:
-		case ControllerType::s_ds:
-			sizeX = 1920;
-			sizeY = 943;
-			break;
-		default:
-			sizeX = 0;
-			sizeY = 0;
-			break;
-		}
+		return false;
+	}
+
+	if (jc->controller_type == ControllerType::s_ds4 || jc->controller_type == ControllerType::s_ds)
+	{
+		sizeX = 1920;
+		sizeY = 943;
 		return true;
 	}
 	return false;
