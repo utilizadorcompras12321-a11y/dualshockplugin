@@ -554,6 +554,7 @@ JOY_SHOCK_STATE JslGetSimpleState(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return jc->simple_state;
 	}
 	return {};
@@ -563,6 +564,7 @@ IMU_STATE JslGetIMUState(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return jc->get_transformed_imu_state(jc->imu_state);
 	}
 	return {};
@@ -581,6 +583,7 @@ TOUCH_STATE JslGetTouchState(int deviceId, bool previous)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return previous ? jc->last_touch_state : jc->touch_state;
 	}
 	return {};
@@ -615,6 +618,7 @@ int JslGetButtons(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return jc->simple_state.buttons;
 	}
 	return 0;
@@ -626,6 +630,7 @@ float JslGetLeftX(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return jc->simple_state.stickLX;
 	}
 	return 0.0f;
@@ -635,6 +640,7 @@ float JslGetLeftY(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return jc->simple_state.stickLY;
 	}
 	return 0.0f;
@@ -644,6 +650,7 @@ float JslGetRightX(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return jc->simple_state.stickRX;
 	}
 	return 0.0f;
@@ -653,6 +660,7 @@ float JslGetRightY(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return jc->simple_state.stickRY;
 	}
 	return 0.0f;
@@ -664,6 +672,7 @@ float JslGetLeftTrigger(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return jc->simple_state.lTrigger;
 	}
 	return 0.0f;
@@ -673,6 +682,7 @@ float JslGetRightTrigger(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return jc->simple_state.rTrigger;
 	}
 	return 0.0f;
@@ -684,6 +694,7 @@ float JslGetGyroX(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return jc->get_transformed_imu_state(jc->imu_state).gyroX;
 	}
 	return 0.0f;
@@ -693,6 +704,7 @@ float JslGetGyroY(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return jc->get_transformed_imu_state(jc->imu_state).gyroY;
 	}
 	return 0.0f;
@@ -702,6 +714,7 @@ float JslGetGyroZ(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return jc->get_transformed_imu_state(jc->imu_state).gyroZ;
 	}
 	return 0.0f;
@@ -741,6 +754,7 @@ float JslGetAccelX(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return jc->imu_state.accelX;
 	}
 	return 0.0f;
@@ -750,6 +764,7 @@ float JslGetAccelY(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return jc->imu_state.accelY;
 	}
 	return 0.0f;
@@ -759,6 +774,7 @@ float JslGetAccelZ(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::shared_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		return jc->imu_state.accelZ;
 	}
 	return 0.0f;
