@@ -166,8 +166,9 @@ bool UJoyShockBPLibrary::GetTouchState(int32 ControllerId, bool& bTouch0Down, FV
 	const TOUCH_STATE T = JslGetTouchState(Handle, false);
 	bTouch0Down = T.t0Down;
 	bTouch1Down = T.t1Down;
-	Touch0 = FVector2D(T.t0X / (float)SizeX, T.t0Y / (float)SizeY);
-	Touch1 = FVector2D(T.t1X / (float)SizeX, T.t1Y / (float)SizeY);
+	// JoyShockLibrary already normalises touch coordinates to 0..1 while parsing HID reports.
+	Touch0 = FVector2D(T.t0X, T.t0Y);
+	Touch1 = FVector2D(T.t1X, T.t1Y);
 	return true;
 }
 
