@@ -112,7 +112,7 @@ public:
 	float cal_x[1] = { 0.0f };
 	float cal_y[1] = { 0.0f };
 
-	bool initialised = false;
+	std::atomic<bool> initialised{ false };
 
 	bool has_user_cal_stick_l = false;
 	bool has_user_cal_stick_r = false;
