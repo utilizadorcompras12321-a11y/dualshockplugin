@@ -59,208 +59,182 @@ static JoyShock* GetJoyShockFromHandle(int handle) {
 	return nullptr;
 }
 
-void pollIndividualLoop(JoyShock *jc) {
-	if (!jc->handle) { return; }
+void pollIndividualLoop(JoyShock* jc)
+{
+	if (jc == nullptr)
+	{
+		return;
+	}
+
+	if (jc->handle == nullptr)
+	{
+		jc->thread_finished.store(true, std::memory_order_release);
+		return;
+	}
 
 	hid_set_nonblocking(jc->handle, 0);
-	//hid_set_nonblocking(jc->handle, 1); // temporary, to see if it helps. this means we'll have a crazy spin
 
 	int numTimeOuts = 0;
 	int numNoIMU = 0;
 	bool hasIMU = false;
-	bool lockedThread = false;
-	int noIMULimit;
+	bool bDisconnected = false;
+	bool bTimedOut = false;
+	int noIMULimit = 67;
+
 	switch (jc->controller_type)
 	{
 	case ControllerType::s_ds4:
-		noIMULimit = 250;
-		break;
 	case ControllerType::s_ds:
 		noIMULimit = 250;
 		break;
 	case ControllerType::n_switch:
 	default:
 		noIMULimit = 67;
+		break;
 	}
+
 	float wakeupTimer = 0.0f;
 
-	while (!jc->cancel_thread) {
-		// get input:
+	while (!jc->cancel_thread.load(std::memory_order_acquire))
+	{
 		unsigned char buf[64];
-		memset(buf, 0, 64);
+		memset(buf, 0, sizeof(buf));
 
-		// 10 seconds of no signal means forget this controller
-		int reuseCounter = jc->reuse_counter;
-		int res = hid_read_timeout(jc->handle, buf, 64, 1000);
+		const int res = hid_read_timeout(jc->handle, buf, sizeof(buf), 1000);
 
-		if (res == -1)
+		if (res < 0)
 		{
-			// disconnected!
-			printf("Controller %d disconnected\n", jc->intHandle);
-
-			_connectedLock.lock();
-			lockedThread = true;
-			const bool gettingReused = jc->reuse_counter != reuseCounter;
-			jc->delete_on_finish = true;
-			if (gettingReused)
-			{
-				jc->remove_on_finish = false;
-				jc->delete_on_finish = false;
-				lockedThread = false;
-				_connectedLock.unlock();
-			}
+			bDisconnected = true;
 			break;
 		}
 
 		if (res == 0)
 		{
-			numTimeOuts++;
+			++numTimeOuts;
 			if (numTimeOuts >= 10)
 			{
-				printf("Controller %d timed out\n", jc->intHandle);
-
-				// just make sure we get this thing deleted before someone else tries to start a new connection
-				_connectedLock.lock();
-				lockedThread = true;
-				const bool gettingReused = jc->reuse_counter != reuseCounter;
-				jc->delete_on_finish = true;
-				if (gettingReused)
-				{
-					jc->remove_on_finish = false;
-					jc->delete_on_finish = false;
-					lockedThread = false;
-					_connectedLock.unlock();
-				}
+				bDisconnected = true;
+				bTimedOut = true;
 				break;
 			}
-			else
+
+			if (jc->controller_type == ControllerType::n_switch)
 			{
-				// try wake up the controller with the appropriate message
-				if (jc->controller_type != ControllerType::n_switch)
+				if (jc->is_usb)
 				{
-					// TODO
-				}
-				else
-				{
-					if (jc->is_usb)
+					if (jc->init_usb())
 					{
-						printf("Attempting to re-initialise controller %d\n", jc->intHandle);
-						if (jc->init_usb())
-						{
-							numTimeOuts = 0;
-						}
-					}
-					else
-					{
-						printf("Attempting to re-initialise controller %d\n", jc->intHandle);
-						if (jc->init_bt())
-						{
-							numTimeOuts = 0;
-						}
+						numTimeOuts = 0;
 					}
 				}
+				else if (jc->init_bt())
+				{
+					numTimeOuts = 0;
+				}
+			}
+			continue;
+		}
+
+		numTimeOuts = 0;
+
+		JOY_SHOCK_STATE currentState = {};
+		JOY_SHOCK_STATE previousState = {};
+		IMU_STATE currentIMU = {};
+		IMU_STATE previousIMU = {};
+		TOUCH_STATE currentTouch = {};
+		TOUCH_STATE previousTouch = {};
+		float deltaTime = 0.0f;
+		bool bHasUpdate = false;
+
+		{
+			std::unique_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
+			if (handle_input(jc, buf, sizeof(buf), hasIMU))
+			{
+				currentState = jc->simple_state;
+				previousState = jc->last_simple_state;
+				currentIMU = jc->get_transformed_imu_state(jc->imu_state);
+				previousIMU = jc->get_transformed_imu_state(jc->last_imu_state);
+				currentTouch = jc->touch_state;
+				previousTouch = jc->last_touch_state;
+				deltaTime = jc->delta_time;
+				jc->push_cumulative_gyro(currentIMU.gyroX, currentIMU.gyroY, currentIMU.gyroZ);
+				bHasUpdate = true;
+			}
+		}
+
+		if (!bHasUpdate)
+		{
+			continue;
+		}
+
+		{
+			std::shared_lock<std::shared_timed_mutex> callbackLock(_callbackLock);
+			try
+			{
+				if (_pollCallback != nullptr)
+				{
+					_pollCallback(jc->intHandle, currentState, previousState, currentIMU, previousIMU, deltaTime);
+				}
+				if (jc->controller_type != ControllerType::n_switch && _pollTouchCallback != nullptr)
+				{
+					_pollTouchCallback(jc->intHandle, currentTouch, previousTouch, deltaTime);
+				}
+			}
+			catch (...)
+			{
+				printf("JoyShockLibrary: controller callback threw an exception\n");
+			}
+		}
+
+		if (!hasIMU)
+		{
+			++numNoIMU;
+			if (numNoIMU >= noIMULimit)
+			{
+				memset(buf, 0, sizeof(buf));
+				jc->enable_IMU(buf, sizeof(buf));
+				numNoIMU = 0;
 			}
 		}
 		else
 		{
-			numTimeOuts = 0;
-			// we want to be able to do these check-and-calls without fear of interruption by another thread. there could be many threads (as many as connected controllers),
-			// and the callback could be time-consuming (up to the user), so we use a readers-writer-lock.
-			if (handle_input(jc, buf, 64, hasIMU)) { // but the user won't necessarily have a callback at all, so we'll skip the lock altogether in that case
-				// accumulate gyro
-				IMU_STATE imuState = jc->get_transformed_imu_state(jc->imu_state);
-				jc->push_cumulative_gyro(imuState.gyroX, imuState.gyroY, imuState.gyroZ);
-				{
-					// Read callback pointers only while holding the callback lock.
-					std::shared_lock<std::shared_timed_mutex> lock(_callbackLock);
-					if (_pollCallback != nullptr) {
-						_pollCallback(jc->intHandle, jc->simple_state, jc->last_simple_state, imuState, jc->get_transformed_imu_state(jc->last_imu_state), jc->delta_time);
-					}
-					// touchpad will have its own callback so that it doesn't change the existing api
-					if (jc->controller_type != ControllerType::n_switch && _pollTouchCallback != nullptr) {
-						_pollTouchCallback(jc->intHandle, jc->touch_state, jc->last_touch_state, jc->delta_time);
-					}
-				}
-				// count how many have no IMU result. We want to periodically attempt to enable IMU if it's not present
-				if (!hasIMU)
-				{
-					numNoIMU++;
-					if (numNoIMU == noIMULimit)
-					{
-						memset(buf, 0, 64);
-						jc->enable_IMU(buf, 64);
-						numNoIMU = 0;
-					}
-				}
-				else
-				{
-					numNoIMU = 0;
-				}
-				
-				// dualshock 4 bluetooth might need waking up
-				if (jc->controller_type == ControllerType::s_ds4 && !jc->is_usb)
-				{
-					wakeupTimer += jc->delta_time;
-					if (wakeupTimer > 30.0f)
-					{
-						jc->init_ds4_bt();
-						wakeupTimer = 0.0f;
-					}
-				}
+			numNoIMU = 0;
+		}
+
+		if (jc->controller_type == ControllerType::s_ds4 && !jc->is_usb)
+		{
+			wakeupTimer += deltaTime;
+			if (wakeupTimer > 30.0f)
+			{
+				jc->init_ds4_bt();
+				wakeupTimer = 0.0f;
 			}
 		}
 	}
 
-	if (jc->cancel_thread)
-	{
-		// A read timeout/disconnect may have set these flags while shutdown was waiting.
-		// Cancellation means the owner (which joins this thread) is responsible for deletion.
-		jc->delete_on_finish = false;
-		jc->remove_on_finish = false;
-		printf("\tending cancelled thread\n");
-	}
-	else
-	{
-		printf("\ttiming out thread\n");
-	}
-
-	// remove
-	if (jc->remove_on_finish)
-	{
-		printf("\t\tremoving jc\n");
-		if (!lockedThread)
-		{
-			_connectedLock.lock();
-		}
-		_joyshocks.erase(jc->intHandle);
-		_byPath.erase(jc->path);
-		if (!lockedThread)
-		{
-			_connectedLock.unlock();
-		}
-	}
-
 	const int intHandle = jc->intHandle;
-	// disconnect this device
-	if (jc->delete_on_finish)
+	if (bDisconnected)
 	{
-		printf("\t\tdeleting jc\n");
-		delete jc;
-	}
+		jc->disconnected.store(true, std::memory_order_release);
+		jc->disconnect_timed_out.store(bTimedOut, std::memory_order_release);
 
-	if (lockedThread)
-	{
-		_connectedLock.unlock();
-	}
-
-	// notify that we disconnected this device, and say whether or not it was a timeout (if not a timeout, then an explicit disconnect)
-	{
-		std::shared_lock<std::shared_timed_mutex> lock(_callbackLock);
-		if (_disconnectCallback != nullptr)
+		std::shared_lock<std::shared_timed_mutex> callbackLock(_callbackLock);
+		try
 		{
-			_disconnectCallback(intHandle, numTimeOuts >= 10);
+			if (_disconnectCallback != nullptr)
+			{
+				_disconnectCallback(intHandle, bTimedOut);
+			}
+		}
+		catch (...)
+		{
+			printf("JoyShockLibrary: disconnect callback threw an exception\n");
 		}
 	}
+
+	// The worker never erases or deletes its JoyShock object. The next connection scan
+	// joins this completed thread and owns all map/object cleanup.
+	jc->thread_finished.store(true, std::memory_order_release);
 }
 
 int JslConnectDevices()
