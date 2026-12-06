@@ -249,7 +249,7 @@ int JslConnectDevices()
 
 	std::vector<int> createdIds;
 
-	_connectedLock.lock();
+	std::unique_lock<std::shared_timed_mutex> connectionLock(_connectedLock);
 
 	// Reap workers that exited after a physical disconnect. Joining and deleting
 	// here keeps object lifetime under the connection manager, never the worker.
@@ -281,7 +281,7 @@ int JslConnectDevices()
 	if (res != 0)
 	{
 		printf("JoyShockLibrary: hid_init failed\n");
-		_connectedLock.unlock();
+		connectionLock.unlock();
 		return (int)_joyshocks.size();
 	}
 
@@ -289,7 +289,7 @@ int JslConnectDevices()
 	if (devs == nullptr)
 	{
 		const int activeDevices = (int)_joyshocks.size();
-		_connectedLock.unlock();
+		connectionLock.unlock();
 		return activeDevices;
 	}
 
@@ -441,7 +441,7 @@ int JslConnectDevices()
 
 	const int totalDevices = (int)_joyshocks.size();
 
-	_connectedLock.unlock();
+	connectionLock.unlock();
 
 	// notify that we created the new object (now that we're not in a lock that might prevent reading data)
 	{
