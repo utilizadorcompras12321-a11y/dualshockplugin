@@ -3,6 +3,7 @@
 
 #include "JoyShockLibrary.h"
 #include <bitset>
+#include <algorithm>
 #include "hidapi.h"
 #include <chrono>
 #include <thread>
