@@ -11,7 +11,6 @@
 #include <cstring>
 #include <cstdlib>
 #include <shared_mutex>
-#include <algorithm>
 
 #ifdef __GNUC__
 #define _wcsdup wcsdup
@@ -1498,8 +1497,8 @@ public:
 			y_f = ((float)y - 2048.0f) / 2048.0f;
 		}
 
-		pOutX = (std::max)(-1.0f, (std::min)(1.0f, x_f));
-		pOutY = (std::max)(-1.0f, (std::min)(1.0f, y_f));
+		pOutX = clamp(x_f, -1.0f, 1.0f);
+		pOutY = clamp(y_f, -1.0f, 1.0f);
 	}
 
 	// SPI (@CTCaer):
