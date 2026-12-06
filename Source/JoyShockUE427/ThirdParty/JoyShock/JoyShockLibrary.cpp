@@ -72,6 +72,7 @@ void pollIndividualLoop(JoyShock* jc)
 	hid_set_nonblocking(jc->handle, 0);
 
 	int numTimeOuts = 0;
+	int numReadErrors = 0;
 	int numNoIMU = 0;
 	bool hasIMU = false;
 	bool bDisconnected = false;
@@ -101,9 +102,20 @@ void pollIndividualLoop(JoyShock* jc)
 
 		if (res < 0)
 		{
+			// A single failed overlapped HID read is not sufficient proof that the
+			// controller was unplugged. Windows/HIDAPI can report transient read
+			// errors; tolerate a short burst before retiring this device handle.
+			++numReadErrors;
+			if (numReadErrors < 3)
+			{
+				std::this_thread::sleep_for(std::chrono::milliseconds(20));
+				continue;
+			}
 			bDisconnected = true;
 			break;
 		}
+
+		numReadErrors = 0;
 
 		if (res == 0)
 		{
