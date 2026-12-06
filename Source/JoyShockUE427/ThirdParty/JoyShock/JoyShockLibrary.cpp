@@ -282,7 +282,6 @@ int JslConnectDevices()
 	devs = hid_enumerate(0x0, 0x0);
 	if (devs == nullptr)
 	{
-		const wchar_t* error = hid_error(nullptr);
 		const int activeDevices = (int)_joyshocks.size();
 		_connectedLock.unlock();
 		return activeDevices;
@@ -290,13 +289,7 @@ int JslConnectDevices()
 
 	cur_dev = devs;
 	while (cur_dev) {
-		if (cur_dev->vendor_id == DS_VENDOR)
-		{
-				(unsigned int)cur_dev->usage_page, (unsigned int)cur_dev->usage, (int)cur_dev->bus_type,
-				cur_dev->interface_number, cur_dev->path != nullptr ? cur_dev->path : "(null)");
-		}
 		bool isSupported = false;
-		bool isSwitch = false;
 		switch (cur_dev->vendor_id)
 		{
 		case JOYCON_VENDOR:
@@ -304,7 +297,6 @@ int JslConnectDevices()
 				cur_dev->product_id == JOYCON_R_BT ||
 				cur_dev->product_id == PRO_CONTROLLER ||
 				cur_dev->product_id == JOYCON_CHARGING_GRIP;
-			isSwitch = true;
 			break;
 		case DS_VENDOR:
 			// Sony DS4/DS5 reports use vendor-defined HID usage pages (commonly 0xFF00).
@@ -327,8 +319,6 @@ int JslConnectDevices()
 			cur_dev = cur_dev->next;
 			continue;
 		}
-			(unsigned int)cur_dev->usage_page, (int)cur_dev->bus_type);
-
 		const std::string path = std::string(cur_dev->path);
 		auto iter = _byPath.find(path);
 
