@@ -51,7 +51,14 @@ void FJoyShockManager::KickScan()
 	bScanInFlight = true;
 	Async(EAsyncExecution::ThreadPool, [this]()
 	{
-		JslConnectDevices();
+		try
+		{
+			JslConnectDevices();
+		}
+		catch (...)
+		{
+			UE_LOG(LogTemp, Error, TEXT("JoyShock: unhandled exception during HID scan"));
+		}
 		NextScanTime.store(FPlatformTime::Seconds() + 2.0, std::memory_order_release);
 		bScanInFlight = false;
 	});
