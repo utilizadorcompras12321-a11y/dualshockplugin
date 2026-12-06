@@ -1117,12 +1117,20 @@ int HID_API_EXPORT HID_API_CALL hid_read_timeout(hid_device *dev, unsigned char 
 
 	if (overlapped) {
 		if (milliseconds >= 0) {
-			/* See if there is any data yet. */
+			/* See if the overlapped read has completed. */
 			res = WaitForSingleObject(ev, milliseconds);
-			if (res != WAIT_OBJECT_0) {
-				/* There was no data this time. Return zero bytes available,
-				   but leave the Overlapped I/O running. */
+			if (res == WAIT_TIMEOUT) {
+				/* No data yet. Keep the pending read alive for the next call. */
 				return 0;
+			}
+			if (res != WAIT_OBJECT_0) {
+				/* WAIT_FAILED (or any unexpected result) is an I/O error, not
+				   a timeout. Retire the pending operation so the caller can retry
+				   with a fresh overlapped read instead of getting stuck forever. */
+				CancelIo(dev->device_handle);
+				dev->read_pending = FALSE;
+				register_winapi_error(dev, L"hid_read_timeout/WaitForSingleObject");
+				goto end_of_function;
 			}
 		}
 
