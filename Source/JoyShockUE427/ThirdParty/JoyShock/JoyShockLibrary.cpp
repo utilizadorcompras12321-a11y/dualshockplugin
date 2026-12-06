@@ -284,7 +284,7 @@ int JslConnectDevices()
 	const int initResult = hid_init();
 	if (initResult != 0)
 	{
-		printf("JoyShockLibrary: hid_init failed\\n");
+		printf("JoyShockLibrary: hid_init failed\n");
 		std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 		return static_cast<int>(_joyshocks.size());
 	}
