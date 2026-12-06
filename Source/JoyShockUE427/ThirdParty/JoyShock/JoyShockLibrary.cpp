@@ -569,8 +569,14 @@ void JslDisconnectAndDisposeAll()
 		{
 			if (jc->controller_type == ControllerType::s_ds4)
 			{
-				if (jc->is_usb) jc->deinit_ds4_usb();
-				else jc->deinit_ds4_bt();
+				// An UNKNOWN transport may belong to a Bluetooth DS4 that never
+				// completed its initial report negotiation. Do not send a guessed
+				// USB deinitialization report while closing that device.
+				if (jc->transport_known)
+				{
+					if (jc->is_usb) jc->deinit_ds4_usb();
+					else jc->deinit_ds4_bt();
+				}
 			}
 			else if (jc->controller_type == ControllerType::s_ds)
 			{
