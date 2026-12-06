@@ -129,11 +129,12 @@ public:
 	unsigned int right_grip_colour = 0xFFFFFF;
 
 	int player_number = 0;
-	int reuse_counter = 0;
+	std::atomic<int> reuse_counter{ 0 };
 
-	bool cancel_thread = false;
-	bool delete_on_finish = false;
-	bool remove_on_finish = true;
+	// These flags are read by the polling thread and written by the connection manager.
+	std::atomic<bool> cancel_thread{ false };
+	std::atomic<bool> delete_on_finish{ false };
+	std::atomic<bool> remove_on_finish{ true };
 	std::thread* thread = nullptr;
 
 	// for calibration:
