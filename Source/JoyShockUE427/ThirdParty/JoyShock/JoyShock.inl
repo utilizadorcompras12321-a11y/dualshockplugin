@@ -283,7 +283,9 @@ public:
 			this->name = std::string("DualShock 4");
 			this->left_right = 3; // left and right?
 			this->controller_type = ControllerType::s_ds4;
-			this->is_usb = (dev->product_id != DS4_BT);
+			// DS4 USB and Bluetooth use the same Sony VID/PID on normal
+			// hardware. Detect the transport from HIDAPI, not the product ID.
+			this->is_usb = dev->bus_type != HID_API_BUS_BLUETOOTH;
 		}
 		
 		if (dev->product_id == BROOK_DS4_USB) {
@@ -313,10 +315,13 @@ public:
 
 			enable_gyro_ds4_bt(buf, 64);
 
-			hid_read_timeout(handle, buf, 64, 100);
-			// choose between BT and USB
-			if (buf[0] == 0x11) {
-				this->is_usb = false;
+			// HIDAPI knows whether this path is USB or Bluetooth on Windows.
+			// Keep report sniffing only as a fallback for unknown transports.
+			if (dev->bus_type == HID_API_BUS_UNKNOWN) {
+				hid_read_timeout(handle, buf, 64, 100);
+				if (buf[0] == 0x11) {
+					this->is_usb = false;
+				}
 			}
 		}
 		else if (this->controller_type == ControllerType::s_ds) {
