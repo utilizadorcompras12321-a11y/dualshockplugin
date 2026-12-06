@@ -71,9 +71,8 @@ void FJoyShockManager::Update(TArray<int32>& OutAdded, TArray<int32>& OutRemoved
 	const double Now = FPlatformTime::Seconds();
 	if (Now >= NextScanTime && !bScanInFlight)
 	{
-		// Scanning briefly takes the library lock, so scan often while nothing is connected (fast pick-up)
-		// and rarely afterwards (hot-plugging a second pad).
-		NextScanTime = Now + (IdToHandle.Num() == 0 ? 2.0 : 6.0);
+		// Keep hot-plug latency low even after the first controller is connected.
+		NextScanTime = Now + 2.0;
 		KickScan();
 	}
 
