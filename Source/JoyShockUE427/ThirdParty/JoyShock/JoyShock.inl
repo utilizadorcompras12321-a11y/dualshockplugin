@@ -294,7 +294,6 @@ public:
 			// DS4 USB and Bluetooth use the same Sony VID/PID on normal
 			// hardware. Detect the transport from HIDAPI, not the product ID.
 			this->transport_known = dev->bus_type == HID_API_BUS_USB || dev->bus_type == HID_API_BUS_BLUETOOTH;
-			this->transport_known = dev->bus_type == HID_API_BUS_USB || dev->bus_type == HID_API_BUS_BLUETOOTH;
 			this->is_usb = dev->bus_type != HID_API_BUS_BLUETOOTH;
 		}
 		
@@ -303,6 +302,7 @@ public:
 			this->left_right = 3; // left and right?
 			this->controller_type = ControllerType::s_ds4;
 			this->is_usb = true; // this controller is wired
+			this->transport_known = true;
 		}
 
 		if (dev->product_id == DS_USB ||
@@ -310,6 +310,7 @@ public:
 			this->name = std::string("DualSense");
 			this->left_right = 3; // left and right?
 			this->controller_type = ControllerType::s_ds;
+			this->transport_known = dev->bus_type == HID_API_BUS_USB || dev->bus_type == HID_API_BUS_BLUETOOTH;
 			this->is_usb = dev->bus_type != HID_API_BUS_BLUETOOTH;
 		}
 
