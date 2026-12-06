@@ -10,7 +10,7 @@ public class JoyShockUE427 : ModuleRules
 		PCHUsage = PCHUsageMode.NoPCHs;
 		bUseUnity = false;
 		bEnableExceptions = true;
-		bEnableShadowVariableWarnings = false;
+		ShadowVariableWarningLevel = WarningLevel.Off;
 		bEnableUndefinedIdentifierWarnings = false;
 
 		string ThirdParty = Path.Combine(ModuleDirectory, "ThirdParty");
