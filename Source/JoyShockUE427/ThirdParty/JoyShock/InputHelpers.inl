@@ -5,7 +5,18 @@
 
 bool handle_input(JoyShock *jc, uint8_t *packet, int len, bool &hasIMU) {
 	hasIMU = true;
-	if (packet[0] == 0) return false; // ignore non-responses
+	if (jc == nullptr || packet == nullptr || len <= 0 || packet[0] == 0) return false;
+
+	// Reject truncated HID reports before any fixed-offset field access.
+	if (jc->controller_type == ControllerType::s_ds4 || jc->controller_type == ControllerType::s_ds)
+	{
+		const int RequiredLength = (!jc->is_usb && jc->controller_type == ControllerType::s_ds4) ? 45 : 45;
+		if (len < RequiredLength) return false;
+	}
+	else if ((packet[0] == 0x21 || packet[0] == 0x30 || packet[0] == 0x31) && len < 49)
+	{
+		return false;
+	}
 									  // remember last input
 
 	//printf("%d: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n",
