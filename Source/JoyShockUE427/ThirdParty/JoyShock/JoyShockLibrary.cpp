@@ -371,8 +371,20 @@ int JslConnectDevices()
 		{
 			if (jc->controller_type == ControllerType::s_ds4)
 			{
-				if (!jc->is_usb) jc->init_ds4_bt();
-				else jc->init_ds4_usb();
+				if (jc->transport_known)
+				{
+					// Do not guess the transport when HIDAPI reports UNKNOWN.
+					// Sending a USB output report to a Bluetooth DS4 (or the
+					// reverse) can leave the device connected but unusable.
+					if (!jc->is_usb) jc->init_ds4_bt();
+					else jc->init_ds4_usb();
+				}
+				else
+				{
+					// Start input polling first. handle_input() will identify the
+					// transport from report 0x01 (USB) or 0x11 (Bluetooth).
+					jc->initialised = true;
+				}
 			}
 			else if (jc->controller_type == ControllerType::s_ds)
 			{
@@ -449,8 +461,10 @@ int JslConnectDevices()
 				jc->player_number = dualSenseIndex++;
 				jc->set_ds5_rumble_light(0, 0, jc->led_r, jc->led_g, jc->led_b, jc->player_number);
 			}
-			else if (jc->controller_type == ControllerType::s_ds4)
+			else if (jc->controller_type == ControllerType::s_ds4 && jc->transport_known)
 			{
+				// Avoid issuing an output report before an UNKNOWN transport has
+				// been identified by the first input packet.
 				jc->set_ds4_rumble_light(0, 0, jc->led_r, jc->led_g, jc->led_b);
 			}
 
