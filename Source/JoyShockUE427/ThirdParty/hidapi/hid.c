@@ -1130,6 +1130,7 @@ int HID_API_EXPORT HID_API_CALL hid_read_timeout(hid_device *dev, unsigned char 
 				CancelIo(dev->device_handle);
 				dev->read_pending = FALSE;
 				register_winapi_error(dev, L"hid_read_timeout/WaitForSingleObject");
+				res = FALSE;
 				goto end_of_function;
 			}
 		}
