@@ -102,13 +102,14 @@ void pollIndividualLoop(JoyShock* jc)
 
 		if (res < 0)
 		{
-			// A single failed overlapped HID read is not sufficient proof that the
-			// controller was unplugged. Windows/HIDAPI can report transient read
-			// errors; tolerate a short burst before retiring this device handle.
+			// A short burst of failed overlapped reads is not proof that the
+			// controller was unplugged. Bluetooth HID can briefly fail while the
+			// Windows device stack recovers; allow a sustained failure window
+			// before retiring the handle, while keeping successful reads as reset.
 			++numReadErrors;
-			if (numReadErrors < 3)
+			if (numReadErrors < 20)
 			{
-				std::this_thread::sleep_for(std::chrono::milliseconds(20));
+				std::this_thread::sleep_for(std::chrono::milliseconds(100));
 				continue;
 			}
 			bDisconnected = true;
