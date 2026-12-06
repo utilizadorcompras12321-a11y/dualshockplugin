@@ -906,6 +906,7 @@ void JslStartContinuousCalibration(int deviceId) {
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::unique_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		jc->use_continuous_calibration = true;
 		jc->cue_motion_reset = true;
 	}
@@ -914,6 +915,7 @@ void JslPauseContinuousCalibration(int deviceId) {
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::unique_lock<std::shared_timed_mutex> stateLock(jc->state_lock);
 		jc->use_continuous_calibration = false;
 	}
 }
@@ -949,6 +951,7 @@ JSL_AUTO_CALIBRATION JslGetAutoCalibrationStatus(int deviceId) {
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::lock_guard<std::mutex> motionLock(jc->modifying_lock);
 		JSL_AUTO_CALIBRATION calibration;
 
 		calibration.autoCalibrationEnabled = jc->motion.GetCalibrationMode() != GamepadMotionHelpers::CalibrationMode::Manual;
@@ -998,6 +1001,7 @@ JSL_SETTINGS JslGetControllerInfoAndSettings(int deviceId)
 	std::shared_lock<std::shared_timed_mutex> lock(_connectedLock);
 	JoyShock* jc = GetJoyShockFromHandle(deviceId);
 	if (jc != nullptr) {
+		std::lock_guard<std::mutex> motionLock(jc->modifying_lock);
 		JSL_SETTINGS settings;
 
 		settings.gyroSpace = jc->gyroSpace;
