@@ -4,19 +4,30 @@
 #include <cmath>
 
 bool handle_input(JoyShock *jc, uint8_t *packet, int len, bool &hasIMU) {
-	hasIMU = true;
 	if (jc == nullptr || packet == nullptr || len <= 0 || packet[0] == 0) return false;
 
-	// Reject truncated HID reports before any fixed-offset field access.
-	if (jc->controller_type == ControllerType::s_ds4 || jc->controller_type == ControllerType::s_ds)
+	// Validate the report type and its minimum size before changing the previous state.
+	if (jc->controller_type == ControllerType::s_ds4)
 	{
-		const int RequiredLength = 45;
-		if (len < RequiredLength) return false;
+		const uint8_t ExpectedReport = jc->is_usb ? 0x01 : 0x11;
+		if (packet[0] != ExpectedReport || len < 45) return false;
 	}
-	else if ((packet[0] == 0x21 || packet[0] == 0x30 || packet[0] == 0x31) && len < 49)
+	else if (jc->controller_type == ControllerType::s_ds)
 	{
-		return false;
+		const uint8_t ExpectedReport = jc->is_usb ? 0x01 : 0x31;
+		if (packet[0] != ExpectedReport || len < 45) return false;
 	}
+	else
+	{
+		if (packet[0] == 0x3F)
+		{
+			if (len > 3) jc->dstick = packet[3];
+			return false;
+		}
+		if ((packet[0] != 0x21 && packet[0] != 0x30 && packet[0] != 0x31) || len < 49) return false;
+	}
+
+	hasIMU = true;
 									  // remember last input
 
 	//printf("%d: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n",
