@@ -292,6 +292,7 @@ int JslConnectDevices()
 	struct hid_device_info* devs = hid_enumerate(0x0, 0x0);
 	if (devs != nullptr)
 	{
+		std::vector<std::pair<struct hid_device_info*, std::string>> candidates;
 		for (struct hid_device_info* cur_dev = devs; cur_dev != nullptr; cur_dev = cur_dev->next)
 		{
 			bool isSupported = false;
@@ -328,20 +329,33 @@ int JslConnectDevices()
 			}
 
 			const std::string path(cur_dev->path);
-			if (activePaths.find(path) != activePaths.end())
+			// Deduplicate HID collections by path and exclude already active devices.
+			if (!activePaths.insert(path).second)
 			{
 				continue;
 			}
+			candidates.emplace_back(cur_dev, path);
+		}
 
-			hid_device* handle = hid_open_path(cur_dev->path);
+		// HID enumeration order is implementation-dependent. Sort paths before
+		// assigning session handles so player ordering is repeatable across launches.
+		std::sort(candidates.begin(), candidates.end(),
+			[](const std::pair<struct hid_device_info*, std::string>& a,
+				const std::pair<struct hid_device_info*, std::string>& b)
+			{
+				return a.second < b.second;
+			});
+
+		for (const auto& candidate : candidates)
+		{
+			hid_device* handle = hid_open_path(candidate.first->path);
 			if (handle == nullptr)
 			{
 				continue;
 			}
 
-			JoyShock* jc = new JoyShock(cur_dev, handle, GetUniqueHandle(path), path);
+			JoyShock* jc = new JoyShock(candidate.first, handle, GetUniqueHandle(candidate.second), candidate.second);
 			pendingInitialisation.push_back(jc);
-			activePaths.insert(path);
 		}
 		hid_free_enumeration(devs);
 	}
