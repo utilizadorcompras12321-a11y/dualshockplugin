@@ -1,9 +1,9 @@
 using System.IO;
 using UnrealBuildTool;
 
-public class JoyShockUE427 : ModuleRules
+public class DualShockPlugin : ModuleRules
 {
-	public JoyShockUE427(ReadOnlyTargetRules Target) : base(Target)
+	public DualShockPlugin(ReadOnlyTargetRules Target) : base(Target)
 	{
 		// The vendored JoyShockLibrary and hidapi sources are plain C/C++ that must NOT see Unreal headers
 		// or macros (min/max/check/...), so: no PCH is force-included and no unity blobs are merged.

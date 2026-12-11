@@ -5,7 +5,7 @@
 
 class FJoyShockManager;
 
-class FJoyShockUE427Module : public IInputDeviceModule
+class FDualShockPluginModule : public IInputDeviceModule
 {
 public:
 	virtual void StartupModule() override;

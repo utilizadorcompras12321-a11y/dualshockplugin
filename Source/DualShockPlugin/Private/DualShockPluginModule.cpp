@@ -1,13 +1,13 @@
-#include "JoyShockUE427.h"
+#include "DualShockPlugin.h"
 #include "JoyShockManager.h"
 #include "JoyShockInputDevice.h"
 #include "InputCoreTypes.h"
 #include "Features/IModularFeatures.h"
 #include "Modules/ModuleManager.h"
 
-#define LOCTEXT_NAMESPACE "JoyShockUE427"
+#define LOCTEXT_NAMESPACE "DualShockPlugin"
 
-void FJoyShockUE427Module::StartupModule()
+void FDualShockPluginModule::StartupModule()
 {
 	// Extra buttons that have no slot in the standard gamepad layout. They show up in the Input Settings key
 	// picker as "JoyShock ..." gamepad keys.
@@ -36,7 +36,7 @@ void FJoyShockUE427Module::StartupModule()
 	IModularFeatures::Get().RegisterModularFeature(IInputDeviceModule::GetModularFeatureName(), this);
 }
 
-void FJoyShockUE427Module::ShutdownModule()
+void FDualShockPluginModule::ShutdownModule()
 {
 	IModularFeatures::Get().UnregisterModularFeature(IInputDeviceModule::GetModularFeatureName(), this);
 	Device.Reset();
@@ -47,19 +47,19 @@ void FJoyShockUE427Module::ShutdownModule()
 	}
 }
 
-TSharedPtr<IInputDevice> FJoyShockUE427Module::CreateInputDevice(const TSharedRef<FGenericApplicationMessageHandler>& InMessageHandler)
+TSharedPtr<IInputDevice> FDualShockPluginModule::CreateInputDevice(const TSharedRef<FGenericApplicationMessageHandler>& InMessageHandler)
 {
 	TSharedPtr<FJoyShockInputDevice> NewDevice = MakeShareable(new FJoyShockInputDevice(InMessageHandler));
 	Device = NewDevice;
 	return NewDevice;
 }
 
-FJoyShockManager* FJoyShockUE427Module::GetManager()
+FJoyShockManager* FDualShockPluginModule::GetManager()
 {
-	FJoyShockUE427Module* Module = FModuleManager::GetModulePtr<FJoyShockUE427Module>("JoyShockUE427");
+	FDualShockPluginModule* Module = FModuleManager::GetModulePtr<FDualShockPluginModule>("DualShockPlugin");
 	return Module ? Module->Manager.Get() : nullptr;
 }
 
-IMPLEMENT_MODULE(FJoyShockUE427Module, JoyShockUE427)
+IMPLEMENT_MODULE(FDualShockPluginModule, DualShockPlugin)
 
 #undef LOCTEXT_NAMESPACE

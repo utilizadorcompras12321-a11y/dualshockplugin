@@ -1,0 +1,26 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "DualShock Plugin",
+	"Description": "Native DualShock 4, DualSense, Switch Pro Controller and Joy-Con support with gyro, touchpad, lightbar and rumble for Unreal Engine 4.27. Built on JibbSmart JoyShockLibrary and hidapi.",
+	"Category": "Input Devices",
+	"CreatedBy": "Az (generated with Claude)",
+	"CanContainContent": false,
+	"IsBetaVersion": true,
+	"IsExperimentalVersion": false,
+	"Installed": false,
+	"SupportedTargetPlatforms": [
+		"Win64"
+	],
+	"Modules": [
+		{
+			"Name": "DualShockPlugin",
+			"Type": "Runtime",
+			"LoadingPhase": "PreDefault",
+			"PlatformAllowList": [
+				"Win64"
+			]
+		}
+	]
+}

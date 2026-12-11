@@ -1,5 +1,5 @@
 #include "JoyShockBPLibrary.h"
-#include "JoyShockUE427.h"
+#include "DualShockPlugin.h"
 #include "JoyShockManager.h"
 #include "JoyShockLibrary.h"
 
@@ -7,7 +7,7 @@ namespace
 {
 	bool ResolveHandle(int32 ControllerId, int32& OutHandle)
 	{
-		FJoyShockManager* Manager = FJoyShockUE427Module::GetManager();
+		FJoyShockManager* Manager = FDualShockPluginModule::GetManager();
 		return Manager && Manager->TryGetHandle(ControllerId, OutHandle);
 	}
 
@@ -22,7 +22,7 @@ namespace
 TArray<int32> UJoyShockBPLibrary::GetConnectedControllerIds()
 {
 	TArray<int32> Ids;
-	if (FJoyShockManager* Manager = FJoyShockUE427Module::GetManager())
+	if (FJoyShockManager* Manager = FDualShockPluginModule::GetManager())
 	{
 		Manager->GetConnectedControllerIds(Ids);
 	}
@@ -55,7 +55,7 @@ EJoyShockControllerType UJoyShockBPLibrary::GetControllerType(int32 ControllerId
 
 void UJoyShockBPLibrary::RescanControllers()
 {
-	if (FJoyShockManager* Manager = FJoyShockUE427Module::GetManager())
+	if (FJoyShockManager* Manager = FDualShockPluginModule::GetManager())
 	{
 		Manager->RequestRescan();
 	}

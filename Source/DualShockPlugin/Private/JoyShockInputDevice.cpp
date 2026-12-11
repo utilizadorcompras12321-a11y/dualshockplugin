@@ -1,6 +1,6 @@
 #include "JoyShockInputDevice.h"
 #include "JoyShockManager.h"
-#include "JoyShockUE427.h"
+#include "DualShockPlugin.h"
 #include "JoyShockLibrary.h"
 
 namespace
@@ -104,7 +104,7 @@ void FJoyShockInputDevice::ReleaseAll(int32 ControllerId, FPadState& Pad)
 void FJoyShockInputDevice::SendControllerEvents()
 {
 	// Looked up every time so a device that outlives the module never touches a dead manager.
-	FJoyShockManager* Manager = FJoyShockUE427Module::GetManager();
+	FJoyShockManager* Manager = FDualShockPluginModule::GetManager();
 	if (!Manager)
 	{
 		return;
@@ -194,7 +194,7 @@ void FJoyShockInputDevice::SendControllerEvents()
 
 void FJoyShockInputDevice::ApplyRumble(int32 ControllerId, const FPadState& Pad)
 {
-	FJoyShockManager* Manager = FJoyShockUE427Module::GetManager();
+	FJoyShockManager* Manager = FDualShockPluginModule::GetManager();
 	int32 Handle = 0;
 	if (!Manager || !Manager->TryGetHandle(ControllerId, Handle))
 	{
